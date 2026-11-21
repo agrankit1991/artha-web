@@ -23,7 +23,6 @@ import {
   monthName,
   monthOf,
   shiftMonth,
-  timeInIndia,
 } from "@/lib/calendar";
 
 /**
@@ -124,14 +123,13 @@ describe("the market calendar", () => {
     expect(isWeekend("2026-10-19")).toBe(false);
   });
 
-  it("writes days, months and times as a reader says them", () => {
+  it("writes days and months as a reader says them", () => {
     expect(eventDays(event())).toBe("Tue, 20 Oct");
     expect(eventDays(event({ day: "2026-10-05", last_day: "2026-10-07" }))).toBe(
       "Mon, 5 Oct - Wed, 7 Oct",
     );
     expect(monthName("2026-10")).toBe("October 2026");
     expect(dayName("2026-10-20")).toBe("Tuesday, 20 October");
-    expect(timeInIndia("2026-11-10T08:30:00-05:00")).toBe("19:00 IST");
     expect(groupLabel("global")).toBe("Global");
   });
 });

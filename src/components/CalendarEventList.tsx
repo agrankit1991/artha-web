@@ -12,9 +12,10 @@ import { Link } from "react-router-dom";
 import type { CalendarEvent } from "@/api/client";
 import { Hint } from "@/components/Hint";
 import { Badge } from "@/components/ui/badge";
-import { EXPECTED_HINT, eventDays, groupLabel, timeInIndia } from "@/lib/calendar";
+import { EXPECTED_HINT, eventDays, groupLabel } from "@/lib/calendar";
 import { EVENT_COLOURS } from "@/lib/chartPalette";
 import { MARKS } from "@/lib/entities";
+import { timeInIndia } from "@/lib/format";
 import { companyPath, ipoPath } from "@/lib/paths";
 
 /**

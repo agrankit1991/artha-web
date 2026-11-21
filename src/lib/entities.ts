@@ -28,6 +28,7 @@ import {
   GitCompareArrows,
   Globe,
   Handshake,
+  HeartPulse,
   IndianRupee,
   Landmark,
   Layers,
@@ -82,6 +83,8 @@ export const MARKS = {
   strategies: Workflow,
   breadth: Activity,
   compare: GitCompareArrows,
+  /** How the scheduled jobs that collect the data have fared: a pulse, not breadth's line. */
+  dataHealth: HeartPulse,
   dates: Calendar,
   deals: Handshake,
   documents: FileText,

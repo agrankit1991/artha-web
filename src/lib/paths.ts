@@ -39,6 +39,7 @@ export const PATHS = {
   funds: "/funds",
   profile: "/profile",
   visitors: "/visitors",
+  dataHealth: "/data-health",
 } as const;
 
 /**

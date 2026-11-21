@@ -11,6 +11,7 @@ import {
   formatDay,
   formatDayInIndia,
   formatDayMonth,
+  formatMomentInIndia,
   formatMonth,
   formatMultiple,
   formatPercent,
@@ -25,6 +26,7 @@ import {
   formatVolume,
   formatWhole,
   sentence,
+  timeInIndia,
   todayInIndia,
   toNumber,
 } from "./format";
@@ -194,6 +196,17 @@ describe("formatDayInIndia", () => {
   it("writes the day a moment fell on in India, not in UTC", () => {
     // Half past eight in the evening in UTC is two in the morning in India.
     expect(formatDayInIndia("2026-09-26T20:30:00+00:00")).toMatch(/^27 Sept? 2026$/);
+  });
+});
+
+describe("a moment on India's clock", () => {
+  it("writes the time in India, whatever offset the timestamp carries", () => {
+    expect(timeInIndia("2026-11-10T08:30:00-05:00")).toBe("19:00 IST");
+  });
+
+  it("writes the day and the time together, both India's", () => {
+    // Twenty to nine in the evening in UTC is ten past two the next morning in India.
+    expect(formatMomentInIndia("2026-11-20T20:40:00+00:00")).toBe("21 Nov 2026, 02:10 IST");
   });
 });
 

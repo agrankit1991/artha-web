@@ -18,10 +18,19 @@ import { cn } from "@/lib/utils";
  */
 export type Tone = "good" | "bad" | "warn" | "neutral";
 
-const TONES: Record<Tone, string> = {
+/**
+ * What a tile's figure may be coloured as: a reading's tone, or `error` for
+ * a count of things that went wrong (jobs failing). The error colour, never
+ * `bad`, whose red means a figure fell. Apart from `Tone`, which the breadth
+ * readings and their banners share and which has no errors to state.
+ */
+type TileTone = Tone | "error";
+
+const TONES: Record<TileTone, string> = {
   good: "text-gain",
   bad: "text-loss",
   warn: "text-caution",
+  error: "text-destructive",
   neutral: "",
 };
 
@@ -34,7 +43,7 @@ interface StatTileProps {
   /** What qualifies the figure: when it was, what it is against, what it means. */
   hint?: string;
   /** What the reading means, colouring the figure; neutral unless said. */
-  tone?: Tone;
+  tone?: TileTone;
   /**
    * Whether the figure is still on its way. Shown as a placeholder rather
    * than as the absent mark, which would say "there is none".

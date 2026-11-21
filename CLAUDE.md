@@ -384,7 +384,7 @@ call site.
   Markets: `/` overview, `/breadth`, `/calendar`, `/economy`, `/indices`, `/sectors`, `/futures`,
   `/movers/:list`, `/earnings`, `/news`. Research: `/screen`, `/scans`,
   `/strategies`, `/backtests`, `/compare`, `/ipos`, `/funds`. Mine: `/watchlists`,
-  `/profile`, and `/visitors` for the owner alone. Entity pages: `/company/:ref`, `/index/:ref`,
+  `/profile`, and `/visitors` and `/data-health` for the owner alone. Entity pages: `/company/:ref`, `/index/:ref`,
   `/sector/:ref`, `/fund/:code`, `/ipo/:id`, `/future/:key`,
   `/backtest/:id`, `/strategy/:id` (`/strategy/new` for one not yet saved),
   `/strategies/years`.
@@ -784,7 +784,7 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   the focus back to its button, and the header carries the logo. An
   address nothing lives at gets `NotFound` rather than an empty frame, and
   the wait for the session shows the logo. `g` then a letter jumps to every
-  page but the owner's Visitors (`KeyboardShortcuts`).
+  page but the owner's Visitors and Data health (`KeyboardShortcuts`).
 - **Sign-in** (`src/routes/SignIn.tsx`) is the one page that is all brand:
   the logo, the name in its two colours and in Devanagari (अर्थ विज्ञान, in
   Tiro Devanagari Sanskrit, loaded by this page alone), one line on what the
@@ -814,6 +814,42 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   person marks their row and narrows the totals to them under their name
   (2026-09-30); rows stay while a choice is fetched rather than blinking
   to placeholders.
+- **Data health** (`src/routes/DataHealth.tsx`, `/data-health`, under Mine;
+  2026-11-21: three data faults had each run for weeks unseen although the
+  worker's run records showed them, and the owner chose a page showing how
+  every scheduled job has fared). One request, `GET /api/data-health?days=`
+  (`fetchDataHealth`), brings every job as the platform judged it, worst
+  first: failing (its latest attempt failed), missed (it succeeds now, but
+  a slot in the span ended with no success, so that data was not
+  collected), running, healthy. A line says when the worker last started
+  any job, with the exact time in India, and when the records were read; a
+  hint beside it says how to read it (between 08:00 and 23:00 IST the
+  worker starts a job at least hourly, so a daytime time hours old means it
+  has stopped). The page raises no alarm of its own for a stopped worker:
+  nobody has chosen how long a gap should count. Three tiles count the jobs
+  failing, with missed slots and healthy (a failing job with missed slots
+  is in both); then the one `DataTable`: job (underscores to spaces, no
+  capitals guessed), state (`JobState`: a badge with an icon and words, the
+  error colour for failing, caution for missed, neutral otherwise), last
+  success, latest attempt and its slot, failed attempts, missed slots,
+  latest error. **A failed attempt alone is not a fault** and is drawn
+  plainly: a slot is tried again, and one job fails by design every evening
+  before it succeeds. A failing job and a missed slot are what is tinted.
+  The table keeps an error to two lines; choosing a row opens it in full,
+  with what the job's last successful run counted as indented JSON, in a
+  `Dialog`. Every "ago" is measured from when the platform read the records
+  (`as_of`), not from this machine's clock, so it agrees with the "Read"
+  time beside it. The span (7, 14, 30 or 90 days) is `?days=`, fourteen left
+  out; an address naming any other span gets fourteen. **The owner's
+  alone**, as Visitors is: the route and its menu entry exist only when
+  `account.is_owner`, and the platform answers anyone else 404. The words
+  and the counts are `src/lib/dataHealth.ts`, the icon `MARKS.dataHealth`.
+  `formatMomentInIndia` (`src/lib/format.ts`) writes a moment as India's day
+  and clock; `timeInIndia` moved there from the calendar's module, so the
+  three India helpers sit together. `StatTile` takes an `error` tone for the
+  failing count: the error colour, never a fall's red. **Built against
+  stubs:** the platform's endpoint was not yet deployed, so the page has not
+  been seen against real run records.
 - **Shared components** in `src/components`: `DataTable`, `Delta`,
   `MoverPanel`, `IndexCard`, `MiniCandlestick`, `ScopeSelector`,
   `ScopePicker`, `ThemeToggle`, `Meter`, `Sparkline`,

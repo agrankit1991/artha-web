@@ -660,6 +660,66 @@ export function fetchVisitors(days: number, accountId: number | null): Promise<V
   return request<Visitors>(`/api/visitors?${parameters.toString()}`);
 }
 
+/** How a scheduled job stands over a span, in the order the platform ranks them: worst first. */
+export type JobHealthState = "failing" | "missed" | "running" | "healthy";
+
+/** How an attempt at one of a job's slots ended, or that it has not yet. */
+export type AttemptStatus = "RUNNING" | "SUCCEEDED" | "FAILED";
+
+/** One scheduled job's record over a span. */
+export interface JobHealth {
+  job_name: string;
+  /**
+   * `failing`: its latest attempt failed. `missed`: it succeeds now, but a
+   * slot in the span ended with no success, so that data was not collected.
+   */
+  state: JobHealthState;
+  /** Null for a job that has never succeeded. */
+  last_succeeded_at: string | null;
+  latest_status: AttemptStatus;
+  /** Which slot the latest attempt was for, as the worker names it. */
+  latest_slot: string;
+  latest_started_at: string;
+  /**
+   * Attempts that failed in the span. Not a fault on its own: a slot is
+   * retried, and one job fails by design every evening before it succeeds.
+   */
+  failed_attempts: number;
+  /** Slots in the span that ended with no success: a fault whatever the state. */
+  missed_slots: number;
+  last_failed_at: string | null;
+  last_error: string | null;
+  /** What the latest successful run counted; its shape is the job's own, and may nest. */
+  last_summary: Record<string, unknown> | null;
+}
+
+/** How every scheduled job has fared over a span. */
+export interface DataHealth {
+  /** When the platform read the run records. */
+  as_of: string;
+  /** The span judged, in days. */
+  days: number;
+  /**
+   * The worker's latest start of any job, or null before its first. Between
+   * 08:00 and 23:00 IST it starts one at least hourly, so a daytime value
+   * hours old means the worker has stopped.
+   */
+  last_run_at: string | null;
+  /** Worst first: failing, missed, running, healthy, then by name. */
+  jobs: JobHealth[];
+}
+
+/**
+ * Fetch how every scheduled job has fared, for the owner.
+ *
+ * @param days - How many days back to judge, 1 to 90.
+ * @returns Every job, worst first, and when the worker last started one.
+ * @throws {ApiError} 404 for anyone but the owner.
+ */
+export function fetchDataHealth(days: number): Promise<DataHealth> {
+  return request<DataHealth>(`/api/data-health?days=${String(days)}`);
+}
+
 /**
  * Fetch every mover list for one population.
  *

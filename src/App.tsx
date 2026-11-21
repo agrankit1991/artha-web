@@ -32,6 +32,7 @@ import { MarketCalendar } from "@/routes/MarketCalendar";
 import { MarketPhases } from "@/routes/MarketPhases";
 import { Company } from "@/routes/Company";
 import { Compare } from "@/routes/Compare";
+import { DataHealth } from "@/routes/DataHealth";
 import { Deals } from "@/routes/Deals";
 import { EarningsPage } from "@/routes/Earnings";
 import { Economy } from "@/routes/Economy";
@@ -138,6 +139,7 @@ const SCREENS: Screen[] = [
 /** Screens only the owner is offered; anyone else has no such page at all. */
 const OWNER_SCREENS: Screen[] = [
   { path: PATHS.visitors, label: "Visitors", icon: MARKS.visitors, group: "Mine" },
+  { path: PATHS.dataHealth, label: "Data health", icon: MARKS.dataHealth, group: "Mine" },
 ];
 
 /**
@@ -313,6 +315,7 @@ function SignedIn({
               element={<Profile account={account} onSignOut={onSignOut} />}
             />
             {account.is_owner && <Route path={PATHS.visitors} element={<Visitors />} />}
+            {account.is_owner && <Route path={PATHS.dataHealth} element={<DataHealth />} />}
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AppShell>

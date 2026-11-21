@@ -81,6 +81,15 @@ describe("StatTile", () => {
     expect(screen.getByText("-42")).toHaveClass("text-loss");
   });
 
+  it("draws a count of things gone wrong in the error colour, not a fall's", () => {
+    render(
+      <StatTile label="Failing" value="2" hint="Jobs whose latest attempt failed" tone="error" />,
+    );
+
+    expect(screen.getByText("2")).toHaveClass("text-destructive");
+    expect(screen.getByText("2")).not.toHaveClass("text-loss");
+  });
+
   it("holds a place while the figure is on its way, rather than saying there is none", () => {
     const { container } = render(<StatTile label="Page views" value="-" loading />);
 

@@ -472,4 +472,32 @@ describe("App", () => {
     await screen.findByRole("heading", { name: "Movers" });
     expect(screen.queryByRole("link", { name: "Visitors" })).not.toBeInTheDocument();
   });
+
+  it("offers the data health page to the owner, and opens it", async () => {
+    stubPlatform({
+      "/api/me": { body: ACCOUNT },
+      ...DATA,
+      "/api/data-health": {
+        body: { as_of: "2026-11-21T19:05:00+05:30", days: 14, last_run_at: null, jobs: [] },
+      },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole("link", { name: "Data health" });
+    expect(link).toHaveAttribute("href", "/data-health");
+    await userEvent.click(link);
+
+    expect(await screen.findByRole("heading", { name: "Data health" })).toBeInTheDocument();
+    expect(await screen.findByText("No job has run yet")).toBeInTheDocument();
+  });
+
+  it("offers the data health page to nobody else, by link or by address", async () => {
+    window.history.pushState({}, "", "/data-health");
+    stubPlatform({ "/api/me": { body: { ...ACCOUNT, is_owner: false } }, ...DATA });
+
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Nothing lives here" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Data health" })).not.toBeInTheDocument();
+  });
 });

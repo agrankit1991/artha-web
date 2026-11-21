@@ -228,21 +228,6 @@ export function eventDays(event: CalendarEvent): string {
 }
 
 /**
- * Write a time on India's clock.
- *
- * @param moment - A timestamp with its offset.
- * @returns Something like `19:00 IST`.
- */
-export function timeInIndia(moment: string): string {
-  const written = new Date(moment).toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Kolkata",
-  });
-  return `${written} IST`;
-}
-
-/**
  * How many days from one day to another.
  *
  * @param from - An ISO date.

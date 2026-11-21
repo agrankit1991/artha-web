@@ -364,6 +364,32 @@ export function formatDayInIndia(moment: string): string {
 }
 
 /**
+ * Write a time on India's clock.
+ *
+ * @param moment - A timestamp with its offset.
+ * @returns Something like `19:00 IST`.
+ */
+export function timeInIndia(moment: string): string {
+  const written = new Date(moment).toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  });
+  return `${written} IST`;
+}
+
+/**
+ * Render a moment exactly, on India's calendar and clock: what stands
+ * behind a "3h ago" for the reader who needs the time itself.
+ *
+ * @param moment - A timestamp, as the platform sends one.
+ * @returns Something like `21 Nov 2026, 19:05 IST`.
+ */
+export function formatMomentInIndia(moment: string): string {
+  return `${formatDayInIndia(moment)}, ${timeInIndia(moment)}`;
+}
+
+/**
  * A message as a sentence: the platform writes its reasons in lower case
  * ("email or password is wrong"), and a page shows them as sentences.
  *
