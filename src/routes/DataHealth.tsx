@@ -220,17 +220,9 @@ function JobsTable({
           </span>
         ),
       },
-      {
-        id: "failed_attempts",
-        header: "Failed attempts",
-        accessorFn: (row) => row.failed_attempts,
-        // Plain on purpose: a slot is retried, so a count here is not a fault.
-        cell: ({ row }) => formatCount(row.original.failed_attempts),
-        meta: {
-          align: "right",
-          hint: "Attempts that failed in the span. Not a fault on its own: a slot is tried again, and one job fails by design every evening before it succeeds.",
-        },
-      },
+      // Missed slots ahead of failed attempts: it is the figure that says
+      // data was not collected, and on a narrow screen the last columns
+      // are the ones scrolled out of view.
       {
         id: "missed_slots",
         header: "Missed slots",
@@ -243,6 +235,17 @@ function JobsTable({
         meta: {
           align: "right",
           hint: "Slots in the span that ended with no success, so their data was not collected. Any at all is a fault.",
+        },
+      },
+      {
+        id: "failed_attempts",
+        header: "Failed attempts",
+        accessorFn: (row) => row.failed_attempts,
+        // Plain on purpose: a slot is retried, so a count here is not a fault.
+        cell: ({ row }) => formatCount(row.original.failed_attempts),
+        meta: {
+          align: "right",
+          hint: "Attempts that failed in the span. Not a fault on its own: a slot is tried again, and one job fails by design every evening before it succeeds.",
         },
       },
       {

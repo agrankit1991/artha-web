@@ -223,7 +223,11 @@ describe("DataHealth", () => {
     renderPage(<DataHealth />);
 
     const [, missed, , byDesign] = await jobRows();
-    expect(within(missed as HTMLElement).getAllByText("3")[1]).toHaveClass("text-caution");
+    // Two cells read "3" in this row: its missed slots, which come first,
+    // and its failed attempts.
+    const [missedSlots, failedAttempts] = within(missed as HTMLElement).getAllByText("3");
+    expect(missedSlots).toHaveClass("text-caution");
+    expect(failedAttempts).not.toHaveClass("text-caution");
     const attempts = within(byDesign as HTMLElement).getByText("14");
     expect(attempts).not.toHaveClass("text-caution");
     expect(attempts).not.toHaveClass("text-destructive");
