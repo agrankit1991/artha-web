@@ -16,7 +16,7 @@ afterEach(() => {
 const CODE = "s3cret+code/1";
 
 /** Where such a link leads. */
-const LINK = `/reset-password?code=${encodeURIComponent(CODE)}`;
+const LINK = `/reset-password#code=${encodeURIComponent(CODE)}`;
 
 /**
  * Render the page at an address, signed out unless said.
@@ -175,7 +175,7 @@ describe("ResetPassword without a code", () => {
   });
 
   it("treats an empty code as none", () => {
-    show("/reset-password?code=");
+    show("/reset-password#code=");
 
     expect(screen.getByRole("heading", { name: "Reset your password" })).toBeInTheDocument();
   });

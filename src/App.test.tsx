@@ -510,7 +510,7 @@ describe("App and a forgotten password", () => {
   };
 
   it("signs in whoever chooses a password with a reset link, exactly as a sign-in does", async () => {
-    window.history.pushState({}, "", "/reset-password?code=abc123");
+    window.history.pushState({}, "", "/reset-password#code=abc123");
     const fetchMock = stubPlatform({
       ...SIGNED_OUT,
       "/api/password-reset": { body: ACCOUNT },

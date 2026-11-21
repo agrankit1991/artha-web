@@ -235,7 +235,7 @@ describe("Visitors resetting a password", () => {
     const minted = fetchMock.mock.calls.find((call) => call[0] === "/api/password-resets");
     expect(JSON.parse(minted?.[1]?.body as string)).toEqual({ account_id: 2, hours: 24 });
     expect(within(shown).getByLabelText("Reset link")).toHaveTextContent(
-      `${window.location.origin}/reset-password?code=abc123`,
+      `${window.location.origin}/reset-password#code=abc123`,
     );
     expect(shown).toHaveTextContent("For member@example.com.");
     expect(shown).toHaveTextContent("until 22 Nov 2026, 19:05 IST");

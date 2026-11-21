@@ -809,9 +809,15 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   working; the action is not red, through `ConfirmDialog`'s
   `destructive={false}`, since making a link deletes nothing), then
   `POST /api/password-resets` (`createPasswordReset`) and
-  shows `<origin>/reset-password?code=<code>` once, with the account's
+  shows `<origin>/reset-password#code=<code>` once, with the account's
   email, when it expires, a Copy button and a caution that it is shown only
-  now and is to be passed on privately. A refusal is shown under the
+  now and is to be passed on privately. **The code is in the address's
+  fragment (`#code=`), not its query**: a browser never sends a fragment,
+  and the site's Caddy logs every address requested (172 lines a day on
+  2026-11-21), so a code in the query would have been written to the
+  server's logs when the link was opened. Invitation links still carry
+  theirs in the query (`/?invite=`), which is a smaller exposure, since
+  an invitation opens no existing account. A refusal is shown under the
   question. The 24 hours are one figure (`RESET_LINK_HOURS`), said in the
   question and sent to the platform. The button keeps its click and its
   keys from the row, which would otherwise choose the person and swallow
@@ -1113,6 +1119,6 @@ lists every commit. Remaining: market-cap buckets and a momentum score,
 and fundamentals in the screener -- all waiting on a valuation
 cache in the platform -- index membership changes, and participant-wise
 open interest. Registration by invitation is built (`/?invite=`), and so
-is a password reset by the owner's link (`/reset-password?code=`). Earlier
+is a password reset by the owner's link (`/reset-password#code=`). Earlier
 open items from `../UI-PLAN.md` (median-multiple history, movers as of a
 day, saved screens, continuous futures, alerts) are folded into that plan.

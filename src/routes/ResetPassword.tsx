@@ -4,16 +4,17 @@
  * The platform sends no email, so there is deliberately no self-service
  * reset, and nothing here lets a visitor ask for one. The owner mints a
  * single-use code for an account (on the Visitors page) and passes the link
- * on; whoever opens `/reset-password?code=<code>` chooses their own password
+ * on; whoever opens `/reset-password#code=<code>` chooses their own password
  * and is signed in. With no code in the address the page only explains that,
  * with the way back.
  *
- * The code is read from the address and sent in the one request that spends
- * it. It is never stored and never logged.
+ * The code is read from the address's fragment and sent in the one request
+ * that spends it. It is never stored and never logged: a fragment stays in
+ * the browser, where a query would reach the proxy's access log.
  */
 
 import { type SyntheticEvent, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import type { Account } from "@/api/client";
 import { ApiError, MINIMUM_PASSWORD_LENGTH, redeemPasswordReset } from "@/api/client";
@@ -46,8 +47,11 @@ interface ResetPasswordProps {
  * @returns The page.
  */
 export function ResetPassword({ signedIn, onSignedIn }: ResetPasswordProps): React.JSX.Element {
-  const [params] = useSearchParams();
-  const code = params.get("code") ?? "";
+  // In the fragment, not the query: a browser never sends a fragment, and the
+  // site's proxy logs every address requested of it, which is where a code in
+  // the query would have been written for anyone reading the logs to spend.
+  const { hash } = useLocation();
+  const code = new URLSearchParams(hash.replace(/^#/, "")).get("code") ?? "";
   const wayBack = (
     <Link
       to={PATHS.overview}

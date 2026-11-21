@@ -36,7 +36,7 @@ const MINTED = {
 };
 
 /** The link the owner is to pass on for that code. */
-const LINK = `${window.location.origin}/reset-password?code=s3cret%2Bcode%2F1`;
+const LINK = `${window.location.origin}/reset-password#code=s3cret%2Bcode%2F1`;
 
 describe("ResetLinkDialog", () => {
   it("asks first, in plain words, and makes nothing until told to", async () => {

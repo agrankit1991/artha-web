@@ -67,7 +67,7 @@ export function ResetLinkDialog({ person, onClose }: ResetLinkDialogProps): Reac
     );
   }
 
-  const url = `${window.location.origin}${PATHS.resetPassword}?code=${encodeURIComponent(reset.code)}`;
+  const url = `${window.location.origin}${PATHS.resetPassword}#code=${encodeURIComponent(reset.code)}`;
   return (
     <Dialog
       open
