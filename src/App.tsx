@@ -13,7 +13,14 @@
  */
 
 import { useCallback, useState } from "react";
-import { BrowserRouter, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import {
+  BrowserRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 
 import type { Account } from "@/api/client";
 import { fetchAccount, fetchHello, fetchSessions, signOut } from "@/api/client";
@@ -55,6 +62,7 @@ import { News } from "@/routes/News";
 import { Overview } from "@/routes/Overview";
 import { Population } from "@/routes/Population";
 import { Profile } from "@/routes/Profile";
+import { ResetPassword } from "@/routes/ResetPassword";
 import { SignIn } from "@/routes/SignIn";
 import { Strategies } from "@/routes/Strategies";
 import { Strategy } from "@/routes/Strategy";
@@ -164,6 +172,7 @@ function Shell(): React.JSX.Element {
   const whoami = useCallback(() => fetchAccount(), []);
   const session = useResource(whoami);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   // Here rather than in the application proper, so the sign-in page's
   // visitors are counted as well as everyone signed in.
   useRecordPageViews();
@@ -172,6 +181,13 @@ function Shell(): React.JSX.Element {
   // confirm it. The request is still made and still ends the session; what
   // would be wrong is leaving the application on screen while it travels.
   const current = signedOut ? null : (account ?? session.data);
+
+  // The one way in, whether by a password or by a reset link: the platform
+  // has started the session by the time either hands the account over.
+  const enter = useCallback((signedIn: Account) => {
+    setSignedOut(false);
+    setAccount(signedIn);
+  }, []);
 
   const leave = useCallback(() => {
     setSignedOut(true);
@@ -183,15 +199,25 @@ function Shell(): React.JSX.Element {
     return <Waiting />;
   }
 
-  if (current === null) {
+  // Ahead of the choice below: a reset link is for whoever holds it, and
+  // that is nearly always someone signed out. Signed in, the page is the
+  // same and does no harm.
+  if (pathname === PATHS.resetPassword) {
     return (
-      <SignIn
+      <ResetPassword
+        signedIn={current !== null}
         onSignedIn={(signedIn) => {
-          setSignedOut(false);
-          setAccount(signedIn);
+          enter(signedIn);
+          // Replaced, not pushed: the spent code is then in neither the
+          // address nor the history entry behind it.
+          void navigate(PATHS.overview, { replace: true });
         }}
       />
     );
+  }
+
+  if (current === null) {
+    return <SignIn onSignedIn={enter} />;
   }
 
   return (

@@ -11,13 +11,14 @@
  * one that admits there is nothing to show.
  */
 
-import { Check, Copy, LogOut, Palette, SlidersHorizontal, UserPlus } from "lucide-react";
+import { LogOut, Palette, SlidersHorizontal, UserPlus } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import type { Account } from "@/api/client";
 import { createInvitation, fetchScopes } from "@/api/client";
 import { OVERLAYS } from "@/components/ChartControls";
 import { Chooser } from "@/components/Chooser";
+import { CopyableLink } from "@/components/CopyableLink";
 import { PageHeader } from "@/components/PageHeader";
 import { PRICE_RANGES } from "@/lib/priceRanges";
 import { ScopePicker } from "@/components/ScopePicker";
@@ -198,14 +199,12 @@ function PreferencesCard(): React.JSX.Element {
 function InviteCard(): React.JSX.Element {
   const [days, setDays] = useState("7");
   const [link, setLink] = useState<{ url: string; expires: string } | null>(null);
-  const [copied, setCopied] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const mint = (): void => {
     setBusy(true);
     setProblem(null);
-    setCopied(false);
     createInvitation(Number(days))
       .then((invitation) => {
         setLink({
@@ -223,17 +222,6 @@ function InviteCard(): React.JSX.Element {
       .finally(() => {
         setBusy(false);
       });
-  };
-
-  const copy = (url: string): void => {
-    navigator.clipboard.writeText(url).then(
-      () => {
-        setCopied(true);
-      },
-      () => {
-        setProblem("the browser refused the clipboard; select the link and copy it");
-      },
-    );
   };
 
   return (
@@ -266,28 +254,8 @@ function InviteCard(): React.JSX.Element {
         </div>
         {link !== null && (
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <code
-                className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1.5 text-xs"
-                aria-label="Invitation link"
-              >
-                {link.url}
-              </code>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  copy(link.url);
-                }}
-              >
-                {copied ? (
-                  <Check aria-hidden="true" className="mr-1.5 h-4 w-4" />
-                ) : (
-                  <Copy aria-hidden="true" className="mr-1.5 h-4 w-4" />
-                )}
-                {copied ? "Copied" : "Copy"}
-              </Button>
-            </div>
+            {/* Keyed by the address, so a new link starts as not yet copied. */}
+            <CopyableLink key={link.url} url={link.url} label="Invitation link" />
             <p className="text-xs text-muted-foreground">
               Works once, until {link.expires}. It is shown only now.
             </p>

@@ -1,20 +1,18 @@
 /** Tests for the sign-in page. */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SignIn } from "./SignIn";
-import { ThemeProvider } from "@/lib/theme";
-import { ACCOUNT, stubPlatform } from "@/test/support";
+import { ACCOUNT, renderPage, stubPlatform } from "@/test/support";
 
-/** Render the page as the application does, inside the theme it offers a choice of. */
+/**
+ * Render the page as the application does: inside the theme it offers a
+ * choice of, and the router its one link leads through.
+ */
 function show(onSignedIn: (account: typeof ACCOUNT) => void): void {
-  render(
-    <ThemeProvider>
-      <SignIn onSignedIn={onSignedIn} />
-    </ThemeProvider>,
-  );
+  renderPage(<SignIn onSignedIn={onSignedIn} />);
 }
 
 afterEach(() => {
@@ -78,6 +76,21 @@ describe("SignIn", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
     });
+  });
+
+  it("leads someone who forgot their password to the reset page, and asks them nothing here", async () => {
+    // There is no self-service reset: the link leads to the page that says
+    // so, and this page offers no form to ask for one.
+    show(vi.fn());
+
+    expect(screen.getByRole("link", { name: "Forgot your password?" })).toHaveAttribute(
+      "href",
+      "/reset-password",
+    );
+
+    // It belongs to signing in, not to making an account.
+    await userEvent.click(screen.getByRole("button", { name: /Have an invitation/ }));
+    expect(screen.queryByRole("link", { name: "Forgot your password?" })).not.toBeInTheDocument();
   });
 });
 

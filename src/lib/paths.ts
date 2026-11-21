@@ -40,6 +40,9 @@ export const PATHS = {
   profile: "/profile",
   visitors: "/visitors",
   dataHealth: "/data-health",
+  // Outside the navigation and open to someone signed out: where a reset
+  // link from the owner leads.
+  resetPassword: "/reset-password",
 } as const;
 
 /**

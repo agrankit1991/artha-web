@@ -501,3 +501,70 @@ describe("App", () => {
     expect(screen.queryByRole("link", { name: "Data health" })).not.toBeInTheDocument();
   });
 });
+
+describe("App and a forgotten password", () => {
+  /** Nobody signed in, and a page view taken as the platform takes one. */
+  const SIGNED_OUT = {
+    "/api/me": { status: 401, body: { detail: "not signed in" } },
+    "/api/page-views": { status: 204 },
+  };
+
+  it("signs in whoever chooses a password with a reset link, exactly as a sign-in does", async () => {
+    window.history.pushState({}, "", "/reset-password?code=abc123");
+    const fetchMock = stubPlatform({
+      ...SIGNED_OUT,
+      "/api/password-reset": { body: ACCOUNT },
+      ...DATA,
+    });
+    render(<App />);
+
+    await userEvent.type(await screen.findByLabelText("New password"), "a long enough passphrase");
+    await userEvent.type(screen.getByLabelText("Confirm new password"), "a long enough passphrase");
+    await userEvent.click(screen.getByRole("button", { name: "Set password and sign in" }));
+
+    // The application itself, at home, as whoever the platform signed in.
+    expect(await screen.findByRole("heading", { name: "Movers" })).toBeInTheDocument();
+    expect(screen.getByText("Tester")).toBeInTheDocument();
+    // And the spent code is gone from the address.
+    expect(window.location.pathname).toBe("/");
+    expect(window.location.search).toBe("");
+    // It travelled once, in the request that spent it, and in nothing else:
+    // not the page views recorded on the way, not any other request.
+    for (const [path, init] of fetchMock.mock.calls) {
+      if (path !== "/api/password-reset") {
+        expect(path).not.toContain("abc123");
+        // The whole of what was sent with it: its body and its headers.
+        expect(JSON.stringify(init ?? {})).not.toContain("abc123");
+      }
+    }
+    expect(fetchMock.mock.calls.filter(([path]) => path === "/api/password-reset")).toHaveLength(1);
+  });
+
+  it("leads from the sign-in page to the explanation, and back", async () => {
+    stubPlatform(SIGNED_OUT);
+    render(<App />);
+
+    await userEvent.click(await screen.findByRole("link", { name: "Forgot your password?" }));
+
+    // No form to ask for a reset: only who to ask.
+    expect(await screen.findByRole("heading", { name: "Reset your password" })).toBeInTheDocument();
+    expect(screen.getByText(/There is no self-service reset/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("link", { name: "Back to sign in" }));
+
+    expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("does someone signed in no harm at the reset page", async () => {
+    window.history.pushState({}, "", "/reset-password");
+    stubPlatform({ "/api/me": { body: ACCOUNT }, "/api/logout": { status: 204 }, ...DATA });
+    render(<App />);
+
+    // Still signed in, and the way back says where it leads.
+    await userEvent.click(await screen.findByRole("link", { name: "Back to the overview" }));
+
+    expect(await screen.findByRole("heading", { name: "Movers" })).toBeInTheDocument();
+    expect(screen.getByText("Tester")).toBeInTheDocument();
+  });
+});

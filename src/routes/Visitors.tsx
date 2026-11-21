@@ -6,6 +6,10 @@
  * so a quiet week shows as one. Counted from the pages the application
  * reports as opened, which began with this page -- except last seen, which
  * sessions have kept from the start.
+ *
+ * Each person's row also carries "Reset password": the platform sends no
+ * email, so a forgotten password is reset only by a one-time link the owner
+ * makes here and passes on (`ResetLinkDialog`).
  */
 
 import { useCallback, useMemo, useState } from "react";
@@ -18,6 +22,7 @@ import { Chooser } from "@/components/Chooser";
 import { type Column, DataTable } from "@/components/DataTable";
 import { Failed } from "@/components/Failed";
 import { PageHeader } from "@/components/PageHeader";
+import { ResetLinkDialog } from "@/components/ResetLinkDialog";
 import { SectionHeader } from "@/components/SectionHeader";
 import { StatGrid, StatTile } from "@/components/StatTile";
 import { Button } from "@/components/ui/button";
@@ -43,6 +48,8 @@ type Span = (typeof SPANS)[number]["key"];
 export function Visitors(): React.JSX.Element {
   const [span, setSpan] = useState<Span>("30");
   const [person, setPerson] = useState<PersonUse | null>(null);
+  // Whose reset link is being made, while its dialog is open.
+  const [resetting, setResetting] = useState<PersonUse | null>(null);
   const load = useCallback(
     () => fetchVisitors(Number(span), person?.account_id ?? null),
     [span, person],
@@ -127,7 +134,8 @@ export function Visitors(): React.JSX.Element {
               <CardTitle className="text-base">People</CardTitle>
               <CardDescription>
                 Every account. A visit is a sitting: a pause of over half an hour starts a new one.
-                Choose a person to see their pages below.
+                Choose a person to see their pages below. Reset password makes a one-time link for
+                someone who has forgotten theirs; nobody can reset their own.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -138,6 +146,7 @@ export function Visitors(): React.JSX.Element {
                 onSelect={(chosen) => {
                   setPerson(chosen.account_id === person?.account_id ? null : chosen);
                 }}
+                onReset={setResetting}
               />
             </CardContent>
           </Card>
@@ -187,22 +196,34 @@ export function Visitors(): React.JSX.Element {
           </Card>
         </>
       )}
+
+      {resetting !== null && (
+        <ResetLinkDialog
+          person={resetting}
+          onClose={() => {
+            setResetting(null);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-/** Every account, with what it did in the span. */
+/** Every account, with what it did in the span and the way to reset its password. */
 function PeopleTable({
   people,
   loading,
   chosen,
   onSelect,
+  onReset,
 }: {
   people: PersonUse[];
   loading: boolean;
   /** The account whose pages are shown, marked in the table; null for everyone's. */
   chosen: number | null;
   onSelect: (person: PersonUse) => void;
+  /** Asked to make a reset link for a person. Stable, or the columns are rebuilt each render. */
+  onReset: (person: PersonUse) => void;
 }): React.JSX.Element {
   const columns = useMemo<Column<PersonUse>[]>(
     () => [
@@ -223,8 +244,32 @@ function PeopleTable({
       count("active_days", "Days active", (row) => row.active_days),
       count("visits", "Visits", (row) => row.visits),
       count("page_views", "Page views", (row) => row.page_views),
+      {
+        id: "reset",
+        // Named for a screen reader only: the buttons under it say what they do.
+        header: () => <span className="sr-only">Password</span>,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <Button
+            variant="outline"
+            size="sm"
+            // The row itself chooses a person, on a click and on Enter or
+            // Space. Neither may reach it from here: the row would choose the
+            // person, and swallow the key before it pressed this button.
+            onClick={(event) => {
+              event.stopPropagation();
+              onReset(row.original);
+            }}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+            }}
+          >
+            Reset password
+          </Button>
+        ),
+      },
     ],
-    [],
+    [onReset],
   );
   return (
     <DataTable

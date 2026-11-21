@@ -52,3 +52,34 @@ describe("ConfirmDialog, refused", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
+
+describe("ConfirmDialog's action", () => {
+  it("is drawn as destroying something unless told it does not", () => {
+    open();
+
+    expect(screen.getByRole("button", { name: "Remove" })).toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
+  });
+
+  it("is drawn plainly for a step that deletes nothing", () => {
+    // Red on "Make reset link" would say something is being lost.
+    renderPage(
+      <ConfirmDialog
+        open
+        title="Reset A Member's password?"
+        description="This makes a one-time link."
+        action="Make reset link"
+        destructive={false}
+        onClose={vi.fn()}
+        onConfirm={vi.fn(() => Promise.resolve())}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Make reset link" })).toHaveAttribute(
+      "data-variant",
+      "default",
+    );
+  });
+});

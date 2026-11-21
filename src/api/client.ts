@@ -531,10 +531,11 @@ export function signIn(email: string, password: string): Promise<Account> {
 }
 
 /**
- * End the current session.
- *
- * @returns Nothing, once the session has been ended.
+ * Shortest password the platform accepts. Said here, beside the requests
+ * that carry a new one, so a form can say it before the platform refuses.
  */
+export const MINIMUM_PASSWORD_LENGTH = 12;
+
 /**
  * Create an account with an invitation, and sign it in.
  *
@@ -572,6 +573,58 @@ export function createInvitation(days = 7): Promise<Invitation> {
   });
 }
 
+/** A freshly minted password reset: the code is shown this once. */
+export interface PasswordReset {
+  code: string;
+  /** The account the code resets, so the owner sees who the link is for. */
+  email: string;
+  expires_at: string;
+}
+
+/**
+ * Mint a single-use code that lets an account choose a new password. Only
+ * the owner may.
+ *
+ * The platform sends no email, so this is the only way a password is reset:
+ * the owner passes the code on. The platform keeps only its fingerprint, and
+ * minting withdraws the account's earlier unused code.
+ *
+ * @param accountId - Whose password the code resets.
+ * @param hours - How long the code stays valid, 1 to 168.
+ * @returns The code, the account's email and when the code expires.
+ * @throws {ApiError} 404 for anyone but the owner, and for an unknown account.
+ */
+export function createPasswordReset(accountId: number, hours: number): Promise<PasswordReset> {
+  return request<PasswordReset>("/api/password-resets", {
+    method: "POST",
+    body: JSON.stringify({ account_id: accountId, hours }),
+  });
+}
+
+/**
+ * Choose a new password with a reset code, and sign in.
+ *
+ * Spends the code and signs the account out everywhere else.
+ *
+ * @param code - The code from the reset link.
+ * @param password - The new password, `MINIMUM_PASSWORD_LENGTH` characters or more.
+ * @returns The account, signed in.
+ * @throws {ApiError} 403 for a code that is unknown, used or expired (the
+ *   platform does not say which); 422 for a password too short, which
+ *   leaves the code unspent.
+ */
+export function redeemPasswordReset(code: string, password: string): Promise<Account> {
+  return request<Account>("/api/password-reset", {
+    method: "POST",
+    body: JSON.stringify({ code, password }),
+  });
+}
+
+/**
+ * End the current session.
+ *
+ * @returns Nothing, once the session has been ended.
+ */
 export function signOut(): Promise<undefined> {
   return request<undefined>("/api/logout", { method: "POST" });
 }

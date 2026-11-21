@@ -176,3 +176,109 @@ describe("Visitors", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The count broke");
   });
 });
+
+describe("Visitors resetting a password", () => {
+  /** A code minted for the member, good for a day. */
+  const MINTED = {
+    status: 201,
+    body: {
+      code: "abc123",
+      email: "member@example.com",
+      expires_at: "2026-11-22T19:05:00+05:30",
+    },
+  };
+
+  /** The member's row, once the people have arrived. */
+  async function memberRow(): Promise<HTMLElement> {
+    const people = await screen.findByRole("table", { name: "People" });
+    return within(people).getByText("A Member").closest("tr") as HTMLElement;
+  }
+
+  it("offers a reset on every person's row, and asks before making anything", async () => {
+    const fetchMock = stubPlatform({
+      "/api/visitors": { body: report() },
+      "/api/password-resets": MINTED,
+    });
+    renderPage(<Visitors />);
+    const people = await screen.findByRole("table", { name: "People" });
+    await within(people).findByText("A Member");
+
+    expect(within(people).getAllByRole("button", { name: "Reset password" })).toHaveLength(2);
+    await userEvent.click(
+      within(await memberRow()).getByRole("button", { name: "Reset password" }),
+    );
+
+    expect(screen.getByRole("dialog", { name: "Reset A Member's password?" })).toBeInTheDocument();
+    // Asking is not choosing the person: their pages are not narrowed to.
+    expect(screen.queryByText("A Member's pages")).not.toBeInTheDocument();
+    expect(asked(fetchMock)).toEqual(["/api/visitors?days=30"]);
+    expect(fetchMock.mock.calls.some((call) => call[0] === "/api/password-resets")).toBe(false);
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("makes the link for the person on the row, and shows it once", async () => {
+    const fetchMock = stubPlatform({
+      "/api/visitors": { body: report() },
+      "/api/password-resets": MINTED,
+    });
+    renderPage(<Visitors />);
+    await userEvent.click(
+      within(await memberRow()).getByRole("button", { name: "Reset password" }),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Make reset link" }));
+
+    const shown = await screen.findByRole("dialog", { name: "Reset link for A Member" });
+    const minted = fetchMock.mock.calls.find((call) => call[0] === "/api/password-resets");
+    expect(JSON.parse(minted?.[1]?.body as string)).toEqual({ account_id: 2, hours: 24 });
+    expect(within(shown).getByLabelText("Reset link")).toHaveTextContent(
+      `${window.location.origin}/reset-password?code=abc123`,
+    );
+    expect(shown).toHaveTextContent("For member@example.com.");
+    expect(shown).toHaveTextContent("until 22 Nov 2026, 19:05 IST");
+    expect(shown).toHaveTextContent("Shown only now");
+
+    await userEvent.click(within(shown).getByRole("button", { name: "Done" }));
+
+    // Gone with the dialog: asking again starts at the question.
+    expect(screen.queryByLabelText("Reset link")).not.toBeInTheDocument();
+    await userEvent.click(
+      within(await memberRow()).getByRole("button", { name: "Reset password" }),
+    );
+    expect(screen.getByRole("dialog", { name: "Reset A Member's password?" })).toBeInTheDocument();
+  });
+
+  it("is reached by the keyboard without choosing the person", async () => {
+    // The row takes Enter and Space to choose a person; the button inside
+    // it must get the key instead.
+    stubPlatform({ "/api/visitors": { body: report() }, "/api/password-resets": MINTED });
+    renderPage(<Visitors />);
+    const button = within(await memberRow()).getByRole("button", { name: "Reset password" });
+
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(screen.getByRole("dialog", { name: "Reset A Member's password?" })).toBeInTheDocument();
+    expect(screen.queryByText("A Member's pages")).not.toBeInTheDocument();
+  });
+
+  it("reports a refused reset in the dialog that asked", async () => {
+    stubPlatform({
+      "/api/visitors": { body: report() },
+      "/api/password-resets": { status: 404, body: { detail: "no such account" } },
+    });
+    renderPage(<Visitors />);
+    await userEvent.click(
+      within(await memberRow()).getByRole("button", { name: "Reset password" }),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Make reset link" }));
+
+    const question = screen.getByRole("dialog", { name: "Reset A Member's password?" });
+    expect(await within(question).findByText("No such account")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Reset link")).not.toBeInTheDocument();
+  });
+});

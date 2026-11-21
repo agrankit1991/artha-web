@@ -387,7 +387,9 @@ call site.
   `/profile`, and `/visitors` and `/data-health` for the owner alone. Entity pages: `/company/:ref`, `/index/:ref`,
   `/sector/:ref`, `/fund/:code`, `/ipo/:id`, `/future/:key`,
   `/backtest/:id`, `/strategy/:id` (`/strategy/new` for one not yet saved),
-  `/strategies/years`.
+  `/strategies/years`. Outside the application: `/reset-password`, which
+  `Shell` routes ahead of its choice between the sign-in page and the
+  application, so a reset link opens for someone signed out.
 
   **Company, index and sector addresses are readable** (owner's choice,
   2026-09-23): `/company/RELIANCE`, `/index/nifty-50`,
@@ -785,11 +787,55 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   address nothing lives at gets `NotFound` rather than an empty frame, and
   the wait for the session shows the logo. `g` then a letter jumps to every
   page but the owner's Visitors and Data health (`KeyboardShortcuts`).
-- **Sign-in** (`src/routes/SignIn.tsx`) is the one page that is all brand:
-  the logo, the name in its two colours and in Devanagari (अर्थ विज्ञान, in
-  Tiro Devanagari Sanskrit, loaded by this page alone), one line on what the
-  site is, the form in a card over a soft wash of teal and orange, and the
-  theme on offer. The platform's reasons are shown as sentences.
+- **Sign-in** (`src/routes/SignIn.tsx`) is all brand: the logo, the name in
+  its two colours and in Devanagari (अर्थ विज्ञान, in Tiro Devanagari
+  Sanskrit), one line on what the site is, the form in a card over a soft
+  wash of teal and orange, and the theme on offer. The platform's reasons
+  are shown as sentences. The frame is `BrandPage` since 2026-11-21, when
+  the reset page became the second page to wear it; the Devanagari font is
+  loaded by that frame alone. A quiet "Forgot your password?" under the
+  form leads to `/reset-password`.
+- **Password reset by the owner's link** (`src/routes/ResetPassword.tsx`,
+  `/reset-password`, and `ResetLinkDialog` on Visitors; 2026-11-21, the
+  owner asked for a "forgot password" option only if safe, and chose
+  this). **There is deliberately no self-service reset, and no form to ask
+  for one:** the platform sends no email, so it has no way to reach the
+  account's owner. Instead the owner mints a single-use code for an account
+  and hands the link over, and the person chooses their own password. On
+  Visitors every person's row has "Reset password": `ResetLinkDialog` asks
+  first in plain words through `ConfirmDialog` (a one-time link valid for
+  24 hours, the person chooses their own password, they are signed out
+  everywhere else when they use it, any earlier unused link for them stops
+  working; the action is not red, through `ConfirmDialog`'s
+  `destructive={false}`, since making a link deletes nothing), then
+  `POST /api/password-resets` (`createPasswordReset`) and
+  shows `<origin>/reset-password?code=<code>` once, with the account's
+  email, when it expires, a Copy button and a caution that it is shown only
+  now and is to be passed on privately. A refusal is shown under the
+  question. The 24 hours are one figure (`RESET_LINK_HOURS`), said in the
+  question and sent to the platform. The button keeps its click and its
+  keys from the row, which would otherwise choose the person and swallow
+  Enter. `CopyableLink` is the link's box and Copy button, lifted from
+  Profile's invitation card, which uses it too. With a code in the address
+  the page asks for a new password twice and checks it for twelve
+  characters (`MINIMUM_PASSWORD_LENGTH` in `src/api/client.ts`, shared with
+  sign-up) and for matching before anything is sent, then
+  `POST /api/password-reset` (`redeemPasswordReset`). The platform signs
+  the account in, so the page hands it to the same `enter` in `Shell` that
+  a sign-in uses, and `Shell` replaces the address with the overview's:
+  the spent code is in neither the address nor the history entry. A 403
+  says the link is not valid, may have been used or have expired, and to
+  ask the owner for a new one (the platform does not tell these apart, so
+  neither does the page); any other failure is shown under the form.
+  Without a code the page explains all this and leads back; signed in, it
+  is the same page and does no harm. **The code is never stored or
+  logged here:** it is in the address the owner copies, the dialog's state
+  while open, and the one request that spends it; page views record a path
+  without its query. It does travel in the link's query, as an invitation's
+  does, so a server that logs request addresses would log it. This
+  repository's `Caddyfile` logs none; the edge proxy in the platform
+  repository is unverified. **Built against stubs:** neither endpoint was
+  deployed, so nothing here has been run against the real platform.
 - **Profile** (`src/routes/Profile.tsx`) -- what the platform holds about
   the sign-in, light or dark, and signing out. Deliberately short: a
   profile with an invented "activity" panel is worse than one that admits
@@ -813,7 +859,8 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   2026-09-29; last seen reaches back further, from sessions. Choosing a
   person marks their row and narrows the totals to them under their name
   (2026-09-30); rows stay while a choice is fetched rather than blinking
-  to placeholders.
+  to placeholders. Each row also carries "Reset password" since
+  2026-11-21 (see _Password reset by the owner's link_).
 - **Data health** (`src/routes/DataHealth.tsx`, `/data-health`, under Mine;
   2026-11-21: three data faults had each run for weeks unseen although the
   worker's run records showed them, and the owner chose a page showing how
@@ -1065,6 +1112,7 @@ The redesign in `docs/REDESIGN-PLAN.md` is largely built; its Context block
 lists every commit. Remaining: market-cap buckets and a momentum score,
 and fundamentals in the screener -- all waiting on a valuation
 cache in the platform -- index membership changes, and participant-wise
-open interest. Registration by invitation is built (`/?invite=`). Earlier
+open interest. Registration by invitation is built (`/?invite=`), and so
+is a password reset by the owner's link (`/reset-password?code=`). Earlier
 open items from `../UI-PLAN.md` (median-multiple history, movers as of a
 day, saved screens, continuous futures, alerts) are folded into that plan.
