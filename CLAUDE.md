@@ -158,6 +158,11 @@ It rose from 95% with the first real views.
   key is rejected as an unknown property.
 - `npm install` warns that esbuild's postinstall was skipped. Benign -
   esbuild ships prebuilt binaries through optional dependencies.
+- **ESLint does not read `.gitignore`.** A git-ignored laptop folder
+  (`preview.local/vite.config.ts`, the preview's own Vite config) is in no
+  tsconfig, so the type-aware parser failed `eslint .`, and with it the
+  gate, on a file git never sees (2026-11-21). `eslint.config.js` ignores
+  `**/*.local` as `.gitignore` ignores `*.local`; keep the two in step.
 - **TanStack Table is pinned to v8, deliberately.** v9 is the current stable
   release, but its types thread the feature set through every column
   definition, and under `exactOptionalPropertyTypes` a generic wrapper around

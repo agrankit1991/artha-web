@@ -5,7 +5,10 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage"] },
+  // `*.local` as `.gitignore` has it: ESLint does not read `.gitignore`, and
+  // a laptop-only folder (`preview.local/vite.config.ts`) is in no tsconfig,
+  // so the type-aware parser failed the gate on a file git never sees.
+  { ignores: ["dist", "coverage", "**/*.local"] },
   {
     // `prettier` last: it switches off every stylistic rule ESLint and
     // Prettier would otherwise fight over.
