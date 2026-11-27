@@ -2211,6 +2211,16 @@ export interface WatchedInstrument {
   added_close: string | null;
   since_added_percent: string | null;
   volume: number | null;
+  /** The heading it sits under; null for an item above the first heading. */
+  section_id: number | null;
+}
+
+/** A named heading inside one watchlist, under which items are grouped. */
+export interface WatchlistSection {
+  section_id: number;
+  name: string;
+  /** Where it falls among the list's headings, first at the top. */
+  position: number;
 }
 
 /** One watchlist read whole. */
@@ -2222,6 +2232,8 @@ export interface WatchlistPage {
   /** None for a list kept updated, whose rows are its source's (`fetchKeptList`). */
   items: WatchedInstrument[];
   source?: FollowedSource | null;
+  /** The list's headings in display order; absent for a list kept updated, which takes none. */
+  sections?: WatchlistSection[];
 }
 
 /** Fetch the account's watchlists, oldest first. */
@@ -2350,6 +2362,51 @@ export function updateWatchlistItem(
 export async function removeWatchlistItem(watchlistId: number, itemId: number): Promise<void> {
   await request<unknown>(`/api/watchlists/${String(watchlistId)}/items/${String(itemId)}`, {
     method: "DELETE",
+  });
+}
+
+/** Add a heading to a list of the reader's own; the platform refuses a taken name. */
+export function createWatchlistSection(
+  watchlistId: number,
+  name: string,
+): Promise<WatchlistSection> {
+  return request<WatchlistSection>(`/api/watchlists/${String(watchlistId)}/sections`, {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
+/** Rename a heading. */
+export function renameWatchlistSection(
+  watchlistId: number,
+  sectionId: number,
+  name: string,
+): Promise<WatchlistSection> {
+  return request<WatchlistSection>(
+    `/api/watchlists/${String(watchlistId)}/sections/${String(sectionId)}`,
+    { method: "PATCH", body: JSON.stringify({ name }) },
+  );
+}
+
+/** Delete a heading; its items stay on the list under no heading. */
+export async function deleteWatchlistSection(
+  watchlistId: number,
+  sectionId: number,
+): Promise<void> {
+  await request<unknown>(`/api/watchlists/${String(watchlistId)}/sections/${String(sectionId)}`, {
+    method: "DELETE",
+  });
+}
+
+/** Put an item under a heading, or above them all with null. */
+export async function putItemInSection(
+  watchlistId: number,
+  itemId: number,
+  sectionId: number | null,
+): Promise<void> {
+  await request<unknown>(`/api/watchlists/${String(watchlistId)}/items/${String(itemId)}/section`, {
+    method: "PUT",
+    body: JSON.stringify({ section_id: sectionId }),
   });
 }
 

@@ -21,11 +21,13 @@ import type {
   KeptSource,
   WatchedInstrument,
   WatchlistFolder,
+  WatchlistSection,
   WatchlistSummary,
 } from "@/api/client";
 import {
   deleteWatchlist,
   deleteWatchlistFolder,
+  deleteWatchlistSection,
   fetchKeptList,
   fetchKeptLists,
   fetchWatchlist,
@@ -46,7 +48,13 @@ import { Failed } from "@/components/Failed";
 import { Menu, MenuItem } from "@/components/Menu";
 import { Hint } from "@/components/Hint";
 import { PageHeader } from "@/components/PageHeader";
-import { AddDialog, FolderDialog, ItemDialog, ListDialog } from "@/components/WatchlistDialogs";
+import {
+  AddDialog,
+  FolderDialog,
+  ItemDialog,
+  ListDialog,
+  SectionDialog,
+} from "@/components/WatchlistDialogs";
 import {
   ChartLayoutControls,
   type InStep,
@@ -162,6 +170,9 @@ export function Watchlists(): React.JSX.Element {
     | { kind: "folder-create" }
     | { kind: "folder-rename"; folder: WatchlistFolder }
     | { kind: "folder-delete"; folder: WatchlistFolder }
+    | { kind: "section-create" }
+    | { kind: "section-rename"; section: WatchlistSection }
+    | { kind: "section-delete"; section: WatchlistSection }
     | null
   >(null);
   const [tag, setTag] = useState<string | null>(null);
@@ -194,6 +205,12 @@ export function Watchlists(): React.JSX.Element {
   const items = page.data?.items ?? [];
   const tags = [...new Set(items.flatMap((one) => one.tags))].sort();
   const shown = tag === null ? items : items.filter((one) => one.tags.includes(tag));
+  const sections = page.data?.sections ?? [];
+  // A tag narrows the rows, and a heading over none of them is only noise.
+  const visibleSections =
+    tag === null
+      ? sections
+      : sections.filter((one) => shown.some((item) => item.section_id === one.section_id));
   // How each has done since it was added, best first: a list's story at a glance.
   const ranked = shown
     .flatMap((one) => {
@@ -395,6 +412,18 @@ export function Watchlists(): React.JSX.Element {
                         Add company
                       </Button>
                     )}
+                    {followed === null && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDialog({ kind: "section-create" });
+                        }}
+                      >
+                        <Plus aria-hidden="true" className="mr-1 h-4 w-4" />
+                        Add section
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
@@ -491,6 +520,19 @@ export function Watchlists(): React.JSX.Element {
                   onRemove={(item) => {
                     setDialog({ kind: "remove", item });
                   }}
+                  {...(visibleSections.length === 0
+                    ? {}
+                    : {
+                        sections: {
+                          list: visibleSections,
+                          onRename: (section: WatchlistSection) => {
+                            setDialog({ kind: "section-rename", section });
+                          },
+                          onDelete: (section: WatchlistSection) => {
+                            setDialog({ kind: "section-delete", section });
+                          },
+                        },
+                      })}
                   onStar={(item) => {
                     if (chosenId === null) {
                       return; // Unreachable: items are drawn only for a chosen list.
@@ -577,8 +619,42 @@ export function Watchlists(): React.JSX.Element {
         />
       )}
       {chosenId !== null && (
+        <SectionDialog
+          watchlistId={chosenId}
+          state={
+            dialog?.kind === "section-create"
+              ? { kind: "create" }
+              : dialog?.kind === "section-rename"
+                ? { kind: "rename", section: dialog.section }
+                : null
+          }
+          onClose={closeDialog}
+          onDone={() => {
+            closeDialog();
+            page.reload();
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={dialog?.kind === "section-delete"}
+        title={
+          dialog?.kind === "section-delete" ? `Delete the section “${dialog.section.name}”?` : ""
+        }
+        description="Its companies stay on the list, under no heading."
+        action="Delete section"
+        onClose={closeDialog}
+        onConfirm={async () => {
+          if (dialog?.kind === "section-delete" && chosenId !== null) {
+            await deleteWatchlistSection(chosenId, dialog.section.section_id);
+            closeDialog();
+            page.reload();
+          }
+        }}
+      />
+      {chosenId !== null && (
         <ItemDialog
           watchlistId={chosenId}
+          sections={sections}
           item={dialog?.kind === "edit" ? dialog.item : null}
           onClose={closeDialog}
           onDone={() => {

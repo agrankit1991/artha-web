@@ -15,6 +15,7 @@
 import {
   type ColumnDef,
   type OnChangeFn,
+  type Row as TableRowModel,
   type RowData,
   type SortingState,
   flexRender,
@@ -24,7 +25,7 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import {
   Table,
@@ -67,6 +68,31 @@ export interface ColumnLayout {
    * reader may not know is explained where it is read.
    */
   hint?: string;
+}
+
+/** One heading in a grouped table. */
+export interface RowGroup {
+  /** What `RowGroups.of` answers with for a row under this heading. */
+  id: number;
+  label: string;
+  /** Controls beside the label, such as rename and delete for the heading. */
+  action?: ReactNode;
+}
+
+/**
+ * Headings a table's rows sit under, as a watchlist's sections do.
+ *
+ * Drawn only while no column is sorted: a sort ranks every row against
+ * every other, so rows kept under their headings would no longer be in
+ * the order the reader asked for.
+ */
+export interface RowGroups<Row extends RowData> {
+  /** The headings in display order; one with no rows is still drawn. */
+  list: RowGroup[];
+  /** The id of the heading a row sits under, or null for a row above them all. */
+  of: (row: Row) => number | null;
+  /** What a heading with no rows says, in the caller's words for its rows. */
+  empty: string;
 }
 
 interface DataTableProps<Row extends RowData> {
@@ -133,6 +159,12 @@ interface DataTableProps<Row extends RowData> {
     sorting: SortingState;
     onSortingChange: OnChangeFn<SortingState>;
   };
+  /**
+   * Headings to group the rows under while no column is sorted. A row under
+   * none comes first with no heading; so does a row naming a heading not
+   * in the list, so that no row is ever lost.
+   */
+  groups?: RowGroups<Row>;
 }
 
 /**
@@ -154,6 +186,7 @@ export function DataTable<Row extends RowData>({
   linkTo,
   serverSorting,
   selected,
+  groups,
 }: DataTableProps<Row>): React.JSX.Element {
   const [sorting, setSorting] = useState<SortingState>([]);
   const table = useReactTable({
@@ -165,6 +198,86 @@ export function DataTable<Row extends RowData>({
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   });
+
+  /** One data row, the same whether or not the table is grouped. */
+  const renderRow = (row: TableRowModel<Row>): React.JSX.Element => (
+    <TableRow
+      key={row.id}
+      onClick={
+        onSelect
+          ? () => {
+              onSelect(row.original);
+            }
+          : undefined
+      }
+      // A row that can be chosen is reachable and chosen by the
+      // keyboard as well as the pointer.
+      tabIndex={onSelect ? 0 : undefined}
+      onKeyDown={
+        onSelect
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onSelect(row.original);
+              }
+            }
+          : undefined
+      }
+      aria-current={selected?.(row.original) === true ? "true" : undefined}
+      data-state={selected?.(row.original) === true ? "selected" : undefined}
+      className={cn(
+        onSelect &&
+          "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        "data-[state=selected]:bg-primary/10",
+      )}
+    >
+      {row.getVisibleCells().map((cell, position) => {
+        const page = linkTo && position === 0 ? linkTo(row.original) : null;
+        const drawn = flexRender(cell.column.columnDef.cell, cell.getContext());
+        return (
+          <TableCell
+            key={cell.id}
+            className={cn(
+              alignmentOf(cell.column.columnDef) === "right" && "text-right tabular",
+              emphasised(cell.column.columnDef) && "bg-primary/5",
+              full && position === 0 && cn(STICKY_COLUMN, "bg-card"),
+            )}
+          >
+            {page !== null ? (
+              <Link
+                to={page}
+                viewTransition
+                className="block hover:text-primary hover:underline"
+                onClick={(event) => {
+                  // Choosing a row and opening it are separate
+                  // intentions, and a row may already do the first.
+                  event.stopPropagation();
+                }}
+              >
+                {drawn}
+              </Link>
+            ) : (
+              drawn
+            )}
+          </TableCell>
+        );
+      })}
+    </TableRow>
+  );
+
+  // Not read while placeholders stand in, as before grouping existed: reading
+  // it then changed when the watchlist page's empty state settled, and its
+  // test of that state failed (cause not traced further).
+  const modelRows = loading ? [] : table.getRowModel().rows;
+  // Headings only while the reader has not sorted: see `RowGroups`.
+  const activeGroups =
+    groups !== undefined && groups.list.length > 0 && table.getState().sorting.length === 0
+      ? groups
+      : null;
+  const bodyRows =
+    activeGroups === null
+      ? modelRows.map(renderRow)
+      : groupedRows(modelRows, activeGroups, renderRow, columns.length);
 
   const body = (
     <Table aria-label={label}>
@@ -222,77 +335,14 @@ export function DataTable<Row extends RowData>({
       <TableBody>
         {loading ? (
           <LoadingRows columns={columns.length} rows={placeholderRows} />
-        ) : table.getRowModel().rows.length === 0 ? (
+        ) : modelRows.length === 0 && activeGroups === null ? (
           <TableRow>
             <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
               {empty}
             </TableCell>
           </TableRow>
         ) : (
-          table.getRowModel().rows.map((row) => (
-            <TableRow
-              key={row.id}
-              onClick={
-                onSelect
-                  ? () => {
-                      onSelect(row.original);
-                    }
-                  : undefined
-              }
-              // A row that can be chosen is reachable and chosen by the
-              // keyboard as well as the pointer.
-              tabIndex={onSelect ? 0 : undefined}
-              onKeyDown={
-                onSelect
-                  ? (event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        onSelect(row.original);
-                      }
-                    }
-                  : undefined
-              }
-              aria-current={selected?.(row.original) === true ? "true" : undefined}
-              data-state={selected?.(row.original) === true ? "selected" : undefined}
-              className={cn(
-                onSelect &&
-                  "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                "data-[state=selected]:bg-primary/10",
-              )}
-            >
-              {row.getVisibleCells().map((cell, position) => {
-                const page = linkTo && position === 0 ? linkTo(row.original) : null;
-                const drawn = flexRender(cell.column.columnDef.cell, cell.getContext());
-                return (
-                  <TableCell
-                    key={cell.id}
-                    className={cn(
-                      alignmentOf(cell.column.columnDef) === "right" && "text-right tabular",
-                      emphasised(cell.column.columnDef) && "bg-primary/5",
-                      full && position === 0 && cn(STICKY_COLUMN, "bg-card"),
-                    )}
-                  >
-                    {page !== null ? (
-                      <Link
-                        to={page}
-                        viewTransition
-                        className="block hover:text-primary hover:underline"
-                        onClick={(event) => {
-                          // Choosing a row and opening it are separate
-                          // intentions, and a row may already do the first.
-                          event.stopPropagation();
-                        }}
-                      >
-                        {drawn}
-                      </Link>
-                    ) : (
-                      drawn
-                    )}
-                  </TableCell>
-                );
-              })}
-            </TableRow>
-          ))
+          bodyRows
         )}
       </TableBody>
     </Table>
@@ -307,7 +357,57 @@ export function DataTable<Row extends RowData>({
   );
 }
 
-/** Read the alignment a column declared, defaulting to the left. */
+/**
+ * Lay rows out under their headings: those under none first, then each
+ * heading with its own rows, or `groups.empty` when it has none.
+ *
+ * @param rows - The table's rows in the order to keep within a heading.
+ * @param groups - The headings and which one a row sits under.
+ * @param renderRow - How one data row is drawn.
+ * @param columns - How many columns a heading spans.
+ * @returns The table body's rows.
+ */
+function groupedRows<Row extends RowData>(
+  rows: TableRowModel<Row>[],
+  groups: RowGroups<Row>,
+  renderRow: (row: TableRowModel<Row>) => React.JSX.Element,
+  columns: number,
+): React.JSX.Element[] {
+  const known = new Set(groups.list.map((group) => group.id));
+  const under = (id: number | null) =>
+    rows.filter((row) => {
+      const of = groups.of(row.original);
+      return id === null ? of === null || !known.has(of) : of === id;
+    });
+  return [
+    ...under(null).map(renderRow),
+    ...groups.list.flatMap((group) => {
+      const own = under(group.id);
+      return [
+        <TableRow key={`group-${String(group.id)}`} className="bg-muted/40 hover:bg-muted/40">
+          {/* A heading is not a row of data: a header cell for the rows
+              below it, so a screen reader announces the group they are in. */}
+          <TableHead scope="rowgroup" colSpan={columns}>
+            <span className="inline-flex items-center gap-1 text-foreground">
+              {group.label}
+              {group.action}
+            </span>
+          </TableHead>
+        </TableRow>,
+        ...(own.length === 0
+          ? [
+              <TableRow key={`group-${String(group.id)}-empty`}>
+                <TableCell colSpan={columns} className="text-sm text-muted-foreground">
+                  {groups.empty}
+                </TableCell>
+              </TableRow>,
+            ]
+          : own.map(renderRow)),
+      ];
+    }),
+  ];
+}
+
 /**
  * A header with its column's hint beside it: beside, not inside, the sort
  * button, since a button inside a button is neither valid nor reachable.
@@ -344,6 +444,7 @@ function hintOf(column: { meta?: unknown }): string | undefined {
   return (column.meta as ColumnLayout | undefined)?.hint;
 }
 
+/** Read the alignment a column declared, defaulting to the left. */
 function alignmentOf(column: { meta?: unknown }): ColumnAlignment {
   const meta = column.meta as ColumnLayout | undefined;
   return meta?.align ?? "left";

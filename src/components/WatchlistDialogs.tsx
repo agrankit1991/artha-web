@@ -14,13 +14,17 @@ import type {
   WatchedInstrument,
   WatchlistFolder,
   WatchlistItemDraft,
+  WatchlistSection,
   WatchlistSummary,
 } from "@/api/client";
 import {
   addWatchlistItem,
   createWatchlist,
   createWatchlistFolder,
+  createWatchlistSection,
+  putItemInSection,
   renameWatchlistFolder,
+  renameWatchlistSection,
   updateWatchlist,
   updateWatchlistItem,
 } from "@/api/client";
@@ -180,11 +184,14 @@ export function AddDialog({
 export function ItemDialog({
   watchlistId,
   item,
+  sections = [],
   onClose,
   onDone,
 }: {
   watchlistId: number;
   item: WatchedInstrument | null;
+  /** The list's headings; with any, the dialog offers to move the item between them. */
+  sections?: WatchlistSection[];
   onClose: () => void;
   onDone: () => void;
 }): React.JSX.Element {
@@ -192,10 +199,13 @@ export function ItemDialog({
   const [target, setTarget] = useState("");
   const [stop, setStop] = useState("");
   const [tags, setTags] = useState("");
+  // The select's value: a section's id as text, or "" for none.
+  const [section, setSection] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    setSection(item?.section_id == null ? "" : String(item.section_id));
     setNotes(item?.notes ?? "");
     setTarget(item?.target_price ?? "");
     setStop(item?.stop_loss ?? "");
@@ -222,6 +232,10 @@ export function ItemDialog({
     };
     try {
       await updateWatchlistItem(watchlistId, item.item_id, draft);
+      const chosen = section === "" ? null : Number(section);
+      if (chosen !== item.section_id) {
+        await putItemInSection(watchlistId, item.item_id, chosen);
+      }
       onDone();
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Could not save");
@@ -299,6 +313,28 @@ export function ItemDialog({
             className="mt-1"
           />
         </label>
+        {sections.length > 0 && (
+          <label className="block text-sm">
+            <span className="text-muted-foreground">Section</span>
+            {/* A native select: this form has one short choice, and a native one
+                works with a keyboard, a phone and the test runner alike. */}
+            <select
+              aria-label="Section"
+              value={section}
+              onChange={(event) => {
+                setSection(event.target.value);
+              }}
+              className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm"
+            >
+              <option value="">None</option>
+              {sections.map((one) => (
+                <option key={one.section_id} value={String(one.section_id)}>
+                  {one.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {problem !== null && <p className="text-sm text-destructive">{sentence(problem)}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
@@ -322,6 +358,106 @@ export function ItemDialog({
 }
 
 /**
+ * Ask for one name, to make or rename a folder or a section.
+ *
+ * The one dialog for naming a thing: what differs between a folder and a
+ * section is the words around it and the call that saves, so the callers
+ * pass those and this keeps the form, the busy state and the platform's
+ * refusal (a taken name, a blank one) shown where it was made.
+ *
+ * @param props - Whether it is open, the name it opens with, its words, and
+ *   `save`, which makes or renames and rejects with the platform's reason.
+ * @returns The dialog.
+ */
+function NameDialog({
+  open,
+  initial,
+  title,
+  description,
+  fieldLabel,
+  submit,
+  fallbackProblem,
+  save,
+  onClose,
+}: {
+  open: boolean;
+  /** The name to start from: the thing's own when renaming, empty when making. */
+  initial: string;
+  title: string;
+  description?: string;
+  /** What the field is called, for a screen reader and for tests. */
+  fieldLabel: string;
+  /** The submit button's words. */
+  submit: string;
+  /** Said when the failure carries no message of its own. */
+  fallbackProblem: string;
+  save: (name: string) => Promise<void>;
+  onClose: () => void;
+}): React.JSX.Element {
+  const [name, setName] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setName(initial);
+    setProblem(null);
+  }, [open, initial]);
+
+  const submitName = async (): Promise<void> => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await save(name);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : fallbackProblem);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      {...(description === undefined ? {} : { description })}
+    >
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy && name.trim() !== "") {
+            void submitName();
+          }
+        }}
+      >
+        <label className="block text-sm">
+          <span className="text-muted-foreground">Name</span>
+          <Input
+            aria-label={fieldLabel}
+            value={name}
+            maxLength={60}
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
+            className="mt-1"
+          />
+        </label>
+        {problem !== null && <p className="text-sm text-destructive">{sentence(problem)}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy || name.trim() === ""}>
+            {submit}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/**
  * Make or rename a folder.
  *
  * @param props - What the dialog is doing (null while closed), and what to
@@ -337,72 +473,69 @@ export function FolderDialog({
   onClose: () => void;
   onDone: (folder: WatchlistFolder) => void;
 }): React.JSX.Element {
-  const [name, setName] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    setName(state?.kind === "rename" ? state.folder.name : "");
-    setProblem(null);
-  }, [state]);
-
-  const save = async (): Promise<void> => {
-    if (state === null) {
-      return; // Unreachable: the form exists only while the dialog is open.
-    }
-    setBusy(true);
-    setProblem(null);
-    try {
-      onDone(
-        state.kind === "create"
-          ? await createWatchlistFolder(name)
-          : await renameWatchlistFolder(state.folder.folder_id, name),
-      );
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : "Could not save the folder");
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const renaming = state?.kind === "rename";
   return (
-    <Dialog
+    <NameDialog
       open={state !== null}
-      onClose={onClose}
-      title={state?.kind === "rename" ? "Rename folder" : "New folder"}
+      initial={state?.kind === "rename" ? state.folder.name : ""}
+      title={renaming ? "Rename folder" : "New folder"}
       description="A folder groups your lists; move a list into it from the list's header."
-    >
-      <form
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!busy && name.trim() !== "") {
-            void save();
-          }
-        }}
-      >
-        <label className="block text-sm">
-          <span className="text-muted-foreground">Name</span>
-          <Input
-            aria-label="Folder name"
-            value={name}
-            maxLength={60}
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-            className="mt-1"
-          />
-        </label>
-        {problem !== null && <p className="text-sm text-destructive">{sentence(problem)}</p>}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy || name.trim() === ""}>
-            {state?.kind === "rename" ? "Save" : "Make folder"}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
+      fieldLabel="Folder name"
+      submit={renaming ? "Save" : "Make folder"}
+      fallbackProblem="Could not save the folder"
+      onClose={onClose}
+      save={async (name) => {
+        if (state === null) {
+          return; // Unreachable: the form exists only while the dialog is open.
+        }
+        onDone(
+          state.kind === "create"
+            ? await createWatchlistFolder(name)
+            : await renameWatchlistFolder(state.folder.folder_id, name),
+        );
+      }}
+    />
+  );
+}
+
+/**
+ * Make or rename a heading in a list.
+ *
+ * @param props - The list it belongs to, what the dialog is doing (null
+ *   while closed), and what to do once the section is saved.
+ * @returns The dialog.
+ */
+export function SectionDialog({
+  watchlistId,
+  state,
+  onClose,
+  onDone,
+}: {
+  watchlistId: number;
+  state: { kind: "create" } | { kind: "rename"; section: WatchlistSection } | null;
+  onClose: () => void;
+  onDone: () => void;
+}): React.JSX.Element {
+  const renaming = state?.kind === "rename";
+  return (
+    <NameDialog
+      open={state !== null}
+      initial={state?.kind === "rename" ? state.section.name : ""}
+      title={renaming ? "Rename section" : "New section"}
+      description="A heading that groups companies in this list."
+      fieldLabel="Section name"
+      submit={renaming ? "Save" : "Make section"}
+      fallbackProblem="Could not save the section"
+      onClose={onClose}
+      save={async (name) => {
+        if (state === null) {
+          return; // Unreachable: the form exists only while the dialog is open.
+        }
+        await (state.kind === "create"
+          ? createWatchlistSection(watchlistId, name)
+          : renameWatchlistSection(watchlistId, state.section.section_id, name));
+        onDone();
+      }}
+    />
   );
 }

@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   ApiError,
+  createWatchlistSection,
+  deleteWatchlistSection,
   fetchAccount,
   fetchHello,
   fetchMoverList,
@@ -13,6 +15,8 @@ import {
   fetchPriceBands,
   fetchScopes,
   fetchSeries,
+  putItemInSection,
+  renameWatchlistSection,
   signIn,
   signOut,
 } from "./client";
@@ -232,5 +236,48 @@ describe("fetchScreenKeys", () => {
 
     expect(fetched).toHaveBeenCalledTimes(1);
     expect(fetched.mock.calls[0]?.[0]).toContain("limit=5");
+  });
+});
+
+describe("watchlist sections", () => {
+  it("makes, renames and deletes a heading under its list", async () => {
+    const fetchMock = stubPlatform({
+      "/api/watchlists/4/sections": {
+        bodyFor: (_path, method) => ({
+          section_id: 9,
+          name: method === "POST" ? "Banks" : "Lenders",
+          position: 0,
+        }),
+      },
+    });
+
+    expect(await createWatchlistSection(4, "Banks")).toMatchObject({ section_id: 9 });
+    await renameWatchlistSection(4, 9, "Lenders");
+    await deleteWatchlistSection(4, 9);
+
+    const calls = fetchMock.mock.calls.map(([path, init]) => [
+      init?.method,
+      path,
+      init?.body ?? null,
+    ]);
+    expect(calls).toEqual([
+      ["POST", "/api/watchlists/4/sections", JSON.stringify({ name: "Banks" })],
+      ["PATCH", "/api/watchlists/4/sections/9", JSON.stringify({ name: "Lenders" })],
+      ["DELETE", "/api/watchlists/4/sections/9", null],
+    ]);
+  });
+
+  it("puts an item under a heading, and sends the field when taking it out", async () => {
+    // The platform reads a missing field differently from a null one, so
+    // "above every heading" must be sent as null rather than left out.
+    const fetchMock = stubPlatform({ "/api/watchlists/4/items/11/section": { status: 204 } });
+
+    await putItemInSection(4, 11, 9);
+    await putItemInSection(4, 11, null);
+
+    expect(fetchMock.mock.calls.map(([, init]) => [init?.method, init?.body])).toEqual([
+      ["PUT", JSON.stringify({ section_id: 9 })],
+      ["PUT", JSON.stringify({ section_id: null })],
+    ]);
   });
 });

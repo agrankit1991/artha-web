@@ -10,6 +10,8 @@ import { type Column, DataTable } from "./DataTable";
 interface Row {
   symbol: string;
   close: number;
+  /** Which heading the row sits under, for the grouped tests; the rest leave it out. */
+  group?: number | null;
 }
 
 // Deliberately in an order that matches neither direction of a price sort,
@@ -271,5 +273,110 @@ describe("DataTable", () => {
 
     expect(onSortingChange).toHaveBeenCalledTimes(1);
     expect(symbols()).toEqual(["TCS", "RELIANCE", "INFY"]);
+  });
+});
+
+describe("DataTable, grouped", () => {
+  const GROUPED: Row[] = [
+    { symbol: "TCS", close: 3420, group: 2 },
+    { symbol: "RELIANCE", close: 1294, group: 1 },
+    { symbol: "LOOSE", close: 10, group: null },
+    { symbol: "INFY", close: 1502, group: 1 },
+    { symbol: "STRAY", close: 5, group: 99 },
+  ];
+  const groups = {
+    list: [
+      { id: 1, label: "Energy", action: <button type="button">Rename Energy</button> },
+      { id: 2, label: "IT" },
+      { id: 3, label: "Banks" },
+    ],
+    of: (row: Row) => row.group ?? null,
+    empty: "Nothing under this heading.",
+  };
+
+  /** The body's rows as the heading's label or the row's symbol, in order. */
+  function layout(): string[] {
+    return screen
+      .getAllByRole("row")
+      .slice(1)
+      .map(
+        (row) => row.querySelector("th")?.textContent ?? row.querySelector("td")?.textContent ?? "",
+      );
+  }
+
+  it("draws rows under no heading first, then each heading with its own rows", () => {
+    render(<DataTable columns={COLUMNS} rows={GROUPED} groups={groups} />);
+
+    // The stray row names a heading that is not listed: kept, never lost.
+    expect(layout()).toEqual([
+      "LOOSE",
+      "STRAY",
+      "EnergyRename Energy",
+      "RELIANCE",
+      "INFY",
+      "IT",
+      "TCS",
+      "Banks",
+      "Nothing under this heading.",
+    ]);
+  });
+
+  it("makes a heading a row group header with its controls beside the label", () => {
+    render(<DataTable columns={COLUMNS} rows={GROUPED} groups={groups} />);
+
+    const heading = screen.getByRole("rowheader", { name: /Energy/ });
+    expect(heading).toHaveAttribute("scope", "rowgroup");
+    expect(heading).toHaveAttribute("colspan", "2");
+    expect(heading.querySelector("button")).toHaveTextContent("Rename Energy");
+  });
+
+  it("does not make a heading a row the reader can choose", async () => {
+    const chosen = vi.fn();
+    render(<DataTable columns={COLUMNS} rows={GROUPED} groups={groups} onSelect={chosen} />);
+
+    await userEvent.click(screen.getByRole("rowheader", { name: /Energy/ }));
+
+    expect(chosen).not.toHaveBeenCalled();
+    expect(screen.getByRole("rowheader", { name: /Energy/ }).closest("tr")).not.toHaveAttribute(
+      "tabindex",
+    );
+  });
+
+  it("drops the headings and lists the rows flat once a column is sorted", async () => {
+    render(<DataTable columns={COLUMNS} rows={GROUPED} groups={groups} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /Price/ }));
+
+    expect(screen.queryByRole("rowheader")).not.toBeInTheDocument();
+    expect(layout()).toEqual(["TCS", "INFY", "RELIANCE", "LOOSE", "STRAY"]);
+  });
+
+  it("draws a table with no groups, or an empty list of them, exactly as before", () => {
+    const { rerender } = render(<DataTable columns={COLUMNS} rows={GROUPED} />);
+    expect(layout()).toEqual(["TCS", "RELIANCE", "LOOSE", "INFY", "STRAY"]);
+
+    rerender(
+      <DataTable
+        columns={COLUMNS}
+        rows={GROUPED}
+        groups={{ list: [], of: groups.of, empty: groups.empty }}
+      />,
+    );
+    expect(layout()).toEqual(["TCS", "RELIANCE", "LOOSE", "INFY", "STRAY"]);
+    expect(screen.queryByRole("rowheader")).not.toBeInTheDocument();
+  });
+
+  it("still shows its headings when there are no rows at all", () => {
+    render(<DataTable columns={COLUMNS} rows={[]} groups={groups} empty="Nothing here" />);
+
+    expect(layout()).toEqual([
+      "EnergyRename Energy",
+      "Nothing under this heading.",
+      "IT",
+      "Nothing under this heading.",
+      "Banks",
+      "Nothing under this heading.",
+    ]);
+    expect(screen.queryByText("Nothing here")).not.toBeInTheDocument();
   });
 });

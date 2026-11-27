@@ -13,8 +13,8 @@
 import { Pencil, Star, Target, Trash2, TriangleAlert } from "lucide-react";
 import { useMemo } from "react";
 
-import type { WatchedInstrument } from "@/api/client";
-import { type Column, DataTable } from "@/components/DataTable";
+import type { WatchedInstrument, WatchlistSection } from "@/api/client";
+import { type Column, DataTable, type RowGroups } from "@/components/DataTable";
 import { Delta } from "@/components/Delta";
 import { RangeMeter } from "@/components/RangeMeter";
 import { symbolColumn } from "@/components/identityColumns";
@@ -33,14 +33,24 @@ interface WatchlistTableProps {
   onEdit: (item: WatchedInstrument) => void;
   onRemove: (item: WatchedInstrument) => void;
   onStar: (item: WatchedInstrument) => void;
+  /**
+   * The list's headings and what each one's rename and delete do; left out
+   * for a list with none, which then draws flat as it always did.
+   */
+  sections?: {
+    list: WatchlistSection[];
+    onRename: (section: WatchlistSection) => void;
+    onDelete: (section: WatchlistSection) => void;
+  };
 }
 
 /**
  * Render the table.
  *
- * @param props - The items, whether they are still loading, and what each
- *   row's star, edit and remove do.
- * @returns The table, each company leading to its page.
+ * @param props - The items, whether they are still loading, what each
+ *   row's star, edit and remove do, and the list's section headings.
+ * @returns The table, each company leading to its page, under its heading
+ *   until the reader sorts.
  */
 export function WatchlistTable({
   items,
@@ -48,6 +58,7 @@ export function WatchlistTable({
   onEdit,
   onRemove,
   onStar,
+  sections,
 }: WatchlistTableProps): React.JSX.Element {
   const columns = useMemo<Column<WatchedInstrument>[]>(
     () => [
@@ -152,6 +163,21 @@ export function WatchlistTable({
     ],
     [onEdit, onRemove, onStar],
   );
+  const groups = useMemo<RowGroups<WatchedInstrument> | undefined>(
+    () =>
+      sections === undefined
+        ? undefined
+        : {
+            list: sections.list.map((section) => ({
+              id: section.section_id,
+              label: section.name,
+              action: <SectionButtons section={section} controls={sections} />,
+            })),
+            of: (row) => row.section_id,
+            empty: "No companies in this section yet.",
+          },
+    [sections],
+  );
   return (
     <DataTable
       columns={columns}
@@ -162,7 +188,42 @@ export function WatchlistTable({
       label="Watched companies"
       full
       linkTo={(row) => companyPath(row.instrument_key, row.symbol)}
+      {...(groups === undefined ? {} : { groups })}
     />
+  );
+}
+
+/** Rename and delete for one section heading, named for the section they act on. */
+function SectionButtons({
+  section,
+  controls,
+}: {
+  section: WatchlistSection;
+  controls: NonNullable<WatchlistTableProps["sections"]>;
+}): React.JSX.Element {
+  return (
+    <span className="inline-flex gap-1">
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label={`Rename section ${section.name}`}
+        onClick={() => {
+          controls.onRename(section);
+        }}
+      >
+        <Pencil aria-hidden="true" className="h-4 w-4" />
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label={`Delete section ${section.name}`}
+        onClick={() => {
+          controls.onDelete(section);
+        }}
+      >
+        <Trash2 aria-hidden="true" className="h-4 w-4" />
+      </Button>
+    </span>
   );
 }
 

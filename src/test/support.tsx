@@ -1468,6 +1468,7 @@ export function watchedInstrument(overrides: Partial<WatchedInstrument> = {}): W
     added_close: "1200.00",
     since_added_percent: "3.33",
     volume: 9296079,
+    section_id: null,
     ...overrides,
   };
 }

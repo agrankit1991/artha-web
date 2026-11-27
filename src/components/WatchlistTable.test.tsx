@@ -82,6 +82,69 @@ describe("WatchlistTable", () => {
   });
 });
 
+describe("WatchlistTable, sections", () => {
+  const BANKS = { section_id: 5, name: "Banks", position: 0 };
+  const EMPTY = { section_id: 6, name: "Pharma", position: 1 };
+
+  function drawSections(): {
+    onRename: ReturnType<typeof vi.fn>;
+    onDelete: ReturnType<typeof vi.fn>;
+    table: HTMLElement;
+  } {
+    const onRename = vi.fn();
+    const onDelete = vi.fn();
+    renderPage(
+      <WatchlistTable
+        items={[
+          ITEMS[0] as (typeof ITEMS)[number],
+          { ...(ITEMS[1] as (typeof ITEMS)[number]), section_id: 5 },
+        ]}
+        loading={false}
+        onEdit={vi.fn()}
+        onRemove={vi.fn()}
+        onStar={vi.fn()}
+        sections={{ list: [BANKS, EMPTY], onRename, onDelete }}
+      />,
+    );
+    return { onRename, onDelete, table: screen.getByRole("table", { name: "Watched companies" }) };
+  }
+
+  it("puts each company under its heading, and says when a heading has none", () => {
+    const { table } = drawSections();
+
+    const order = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map(
+        (row) =>
+          row.querySelector("th")?.textContent ??
+          within(row).queryAllByRole("link")[0]?.textContent ??
+          row.textContent,
+      );
+    expect(order[0]).toContain("TARGETED");
+    expect(order[1]).toContain("Banks");
+    expect(order[2]).toContain("STOPPED");
+    expect(order[3]).toContain("Pharma");
+    expect(order[4]).toContain("No companies in this section yet.");
+  });
+
+  it("renames and deletes a heading from buttons named for it", async () => {
+    const { onRename, onDelete } = drawSections();
+
+    await userEvent.click(screen.getByRole("button", { name: "Rename section Banks" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete section Pharma" }));
+
+    expect(onRename).toHaveBeenCalledWith(BANKS);
+    expect(onDelete).toHaveBeenCalledWith(EMPTY);
+  });
+
+  it("draws no headings for a list that has none", () => {
+    const table = draw();
+
+    expect(within(table).queryByRole("rowheader")).not.toBeInTheDocument();
+  });
+});
+
 describe("nearLevel", () => {
   it("names the target before the stop when the price is near both", () => {
     expect(
