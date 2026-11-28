@@ -297,6 +297,8 @@ export function Watchlists(): React.JSX.Element {
               : (followedRows.data?.rows ?? [])
             : (keptRows.data?.rows ?? [])
           ).map(panelRow)}
+          // Only the reader's own list has sections; a kept one's rows are its source's.
+          sections={kept === null && followed === null ? sections : []}
           asked={params.getAll("chart")}
           loading={
             kept === null
@@ -691,5 +693,6 @@ function panelRow(row: PanelRow): PanelRow {
     name: row.name,
     close: row.close,
     change_percent: row.change_percent,
+    section_id: row.section_id ?? null,
   };
 }

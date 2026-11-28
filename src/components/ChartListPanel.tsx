@@ -35,6 +35,14 @@ export interface PanelRow {
   name: string;
   close: string | null;
   change_percent: string | null;
+  /** The section it is under on a list that has them; null or absent when under none. */
+  section_id?: number | null;
+}
+
+/** A heading the list's companies are grouped under. */
+export interface PanelSection {
+  section_id: number;
+  name: string;
 }
 
 interface ChartListPanelProps {
@@ -53,6 +61,34 @@ interface ChartListPanelProps {
    * owner, 2026-11-10); absent for a list that takes no removals.
    */
   onRemove?: (instrumentKey: string) => void;
+  /**
+   * The list's sections, in order. Their headings are drawn only while the
+   * list is as kept: ordered by the day's move, the companies leave them,
+   * as a sorted table does.
+   */
+  sections?: PanelSection[];
+}
+
+/**
+ * Gather a list's companies under its sections: those under none first, then
+ * each section's in turn, each group in the order it was kept.
+ *
+ * @param rows - The list as kept.
+ * @param sections - The list's sections, in order.
+ * @returns The rows grouped; the same array when there are no sections.
+ */
+export function inSectionOrder<Row extends { section_id?: number | null }>(
+  rows: Row[],
+  sections: PanelSection[],
+): Row[] {
+  if (sections.length === 0) {
+    return rows;
+  }
+  const known = new Set(sections.map((one) => one.section_id));
+  return [
+    ...rows.filter((row) => row.section_id == null || !known.has(row.section_id)),
+    ...sections.flatMap((one) => rows.filter((row) => row.section_id === one.section_id)),
+  ];
 }
 
 /** What each order is called, and the one a click on the column moves to. */
@@ -106,6 +142,7 @@ export function ChartListPanel({
   lists,
   className,
   onRemove,
+  sections = [],
 }: ChartListPanelProps): React.JSX.Element {
   // Which list the lists were opened over: choosing another changes the
   // title, which shuts them with no effect to watch for it.
@@ -267,10 +304,22 @@ export function ChartListPanel({
               className="max-h-[70vh] min-h-0 divide-y overflow-auto [scrollbar-width:none] xl:max-h-none [&::-webkit-scrollbar]:hidden"
               aria-label={title}
             >
-              {rows.map((row) => {
+              {rows.map((row, at) => {
                 const chosen = row.instrument_key === active;
+                // A heading where a section's first company stands; only as kept.
+                const heading =
+                  order === "kept" &&
+                  row.section_id != null &&
+                  row.section_id !== rows[at - 1]?.section_id
+                    ? sections.find((one) => one.section_id === row.section_id)
+                    : undefined;
                 return (
                   <li key={row.instrument_key}>
+                    {heading !== undefined && (
+                      <h3 className="border-b bg-muted/40 px-3 py-1 text-xs font-semibold text-muted-foreground">
+                        {heading.name}
+                      </h3>
+                    )}
                     <button
                       type="button"
                       aria-current={chosen ? "true" : undefined}

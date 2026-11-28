@@ -26,7 +26,13 @@
 import { Columns2, Columns3, Grid2x2, Maximize2, Minimize2, Rows2, Square } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
-import { ChartListPanel, type PanelRow, orderRows } from "@/components/ChartListPanel";
+import {
+  ChartListPanel,
+  type PanelRow,
+  type PanelSection,
+  inSectionOrder,
+  orderRows,
+} from "@/components/ChartListPanel";
 import { Chooser } from "@/components/Chooser";
 import { WidthHandle } from "@/components/WidthHandle";
 import { WorkspaceChart } from "@/components/WorkspaceChart";
@@ -114,6 +120,9 @@ const LEAST_LIST = 320;
 /** Room kept under the view, the frame's own padding, so it ends at the window's edge. */
 const MARGIN_BELOW = 16;
 
+/** A list with no sections, one array so a default never changes what the order memo sees. */
+const NO_SECTIONS: PanelSection[] = [];
+
 /** Whether the charts follow one another's crosshair, and their span. */
 export interface InStep {
   crosshair: boolean;
@@ -199,6 +208,8 @@ interface WatchlistChartViewProps {
    * takes no removals.
    */
   onRemove?: (instrumentKey: string, then: () => void) => void;
+  /** The list's sections, for its companies to be grouped under; absent for a list with none. */
+  sections?: PanelSection[];
 }
 
 /**
@@ -216,6 +227,7 @@ export function WatchlistChartView({
   lists,
   inStep,
   onRemove,
+  sections = NO_SECTIONS,
 }: WatchlistChartViewProps): React.JSX.Element {
   const { chartLayout, chartListOrder, chartListWidth } = usePreferences();
   // The list's width while its handle is dragged; kept only when let go.
@@ -223,7 +235,13 @@ export function WatchlistChartView({
   const listWidth = dragged ?? chartListWidth;
   // One order for the list and the charts it fills, so what is next on
   // screen is what the keys and an empty chart take next.
-  const ordered = useMemo(() => orderRows(rows, chartListOrder), [rows, chartListOrder]);
+  // As kept, the companies stand under their sections, so the keys and the
+  // charts follow the headings; ordered by the move they leave them.
+  const ordered = useMemo(
+    () =>
+      chartListOrder === "kept" ? inSectionOrder(rows, sections) : orderRows(rows, chartListOrder),
+    [rows, sections, chartListOrder],
+  );
   const layout = LAYOUTS[chartLayout];
   const [active, setActive] = useState(0);
   // The chart filling the view, and the layout it was filled in: another
@@ -371,6 +389,7 @@ export function WatchlistChartView({
           active={shown[current] ?? null}
           onChoose={chartInActive}
           lists={lists}
+          sections={sections}
           {...(onRemove === undefined
             ? {}
             : {

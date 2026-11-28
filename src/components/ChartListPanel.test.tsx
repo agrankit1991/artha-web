@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ChartListPanel, type PanelRow, orderRows } from "./ChartListPanel";
+import { ChartListPanel, type PanelRow, inSectionOrder, orderRows } from "./ChartListPanel";
 import { forgetForTests, readPreferences } from "@/lib/preferences";
 import { renderPage } from "@/test/support";
 
@@ -249,5 +249,51 @@ describe("ChartListPanel, removing and keeping the chosen row in view", () => {
     expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
     expect(scrolled.mock.contexts.at(-1)).toHaveTextContent("CCC");
     scrolled.mockRestore();
+  });
+});
+
+describe("sections beside the chart", () => {
+  const under = (symbol: string, sectionId: number | null): PanelRow => ({
+    ...row(symbol),
+    section_id: sectionId,
+  });
+  const SECTIONS = [
+    { section_id: 1, name: "PSUs" },
+    { section_id: 2, name: "Naval" },
+    { section_id: 3, name: "Empty" },
+  ];
+  const KEPT = [under("AAA", 2), under("BBB", null), under("CCC", 1), under("DDD", 2), row("EEE")];
+
+  it("gathers companies under their sections, those under none first", () => {
+    expect(inSectionOrder(KEPT, SECTIONS).map((one) => one.symbol)).toEqual([
+      "BBB",
+      "EEE",
+      "CCC",
+      "AAA",
+      "DDD",
+    ]);
+    expect(inSectionOrder(KEPT, [])).toBe(KEPT);
+  });
+
+  it("heads each section once, leaves out one with nobody in it, and drops them when ordered by the move", async () => {
+    window.localStorage.clear();
+    forgetForTests();
+    renderPage(
+      <ChartListPanel
+        title="Defence"
+        rows={inSectionOrder(KEPT, SECTIONS)}
+        sections={SECTIONS}
+        active={null}
+        onChoose={vi.fn<Choose>()}
+      />,
+    );
+
+    expect(screen.getAllByRole("heading", { level: 3 }).map((one) => one.textContent)).toEqual([
+      "PSUs",
+      "Naval",
+    ]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Order by today's move: as kept" }));
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
   });
 });
