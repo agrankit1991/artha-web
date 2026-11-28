@@ -593,8 +593,9 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   and replaced by this); those keys are now in the `?` shortcuts list under
   "A watchlist beside its charts".
   Worked out in the browser from the rows already read, so nothing new is
-  asked of the platform. Checked in headless Firefox on made-up figures, not
-  on the live site.
+  asked of the platform. Checked in headless Firefox on made-up figures;
+  the owner approved that render and it was deployed the same day, but
+  nobody has reported seeing it on the live site.
 - **The share card** (`src/lib/shareCard.ts`, rebranded 2026-09-30): the
   dark mode's surfaces and its rise and fall, Geist for words and figures,
   the name in the logo's two colours with the logo before it. A canvas
