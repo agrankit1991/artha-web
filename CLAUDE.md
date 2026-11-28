@@ -662,9 +662,16 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   where some session traded: an index, a sector's line and a formula have
   none, and the strip of noughts drew a "0" along the foot of the price.
   Checked in headless Firefox on the real lines the job produced from the
-  laptop's history and a real `RELIANCE/TCS`; **neither platform endpoint
-  was deployed when this was written, so nothing here has run against the
-  live platform.**
+  laptop's history and a real `RELIANCE/TCS`. **Deployed 2026-11-28 at the
+  owner's word ("ship it"), the platform first, then this:** web
+  `0c87f6e`, `3bec2c8`; the live bundle holds the new code, and on
+  production the platform's own formula route, called directly in a
+  read-only transaction, worked `RELIANCE/TCS`, `HDFCBANK / [Nifty Bank] *
+100`, `BAJAJ-AUTO - M&M` and `[Bank] / [Sugar]` out in under a second
+  each and refused `RELIANSE/TCS` in the words above. **Not verified:**
+  nobody has seen the page signed in on the live site (the endpoints answer
+  401 signed out, and a session is never forged on production), so the
+  browser against the real platform is still unseen.
 - **The share card** (`src/lib/shareCard.ts`, rebranded 2026-09-30): the
   dark mode's surfaces and its rise and fall, Geist for words and figures,
   the name in the logo's two colours with the logo before it. A canvas
