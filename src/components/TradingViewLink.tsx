@@ -19,6 +19,13 @@ interface TradingViewLinkProps {
   symbol?: string | undefined;
   /** Whether that symbol was guessed from the ticker rather than confirmed. */
   derived?: boolean | undefined;
+  /**
+   * What the link reads. The instrument's label where several are listed
+   * and each needs telling apart; "TradingView" where the chart is of one
+   * instrument already named above it, and the link has only to say where
+   * it leads (the owner, 2026-11-28: "a button to view it in trading view").
+   */
+  reads?: "label" | "service" | undefined;
   className?: string;
 }
 
@@ -32,6 +39,7 @@ export function TradingViewLink({
   label,
   symbol,
   derived = false,
+  reads = "label",
   className,
 }: TradingViewLinkProps): React.JSX.Element | null {
   if (symbol === undefined || symbol === "") {
@@ -56,10 +64,19 @@ export function TradingViewLink({
         className,
       )}
     >
-      {label}
-      <ExternalLink className="h-3 w-3" />
+      {reads === "service" ? (
+        <>
+          <span className="sr-only">{label} on </span>TradingView
+        </>
+      ) : (
+        label
+      )}
+      <ExternalLink aria-hidden="true" className="h-3 w-3" />
       {derived && <span aria-hidden="true">?</span>}
-      <span className="sr-only">on TradingView{derived ? ", symbol unconfirmed" : ""}</span>
+      <span className="sr-only">
+        {reads === "service" ? "" : "on TradingView"}
+        {derived ? ", symbol unconfirmed" : ""}
+      </span>
     </a>
   );
 }

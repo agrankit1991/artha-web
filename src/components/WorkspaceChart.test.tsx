@@ -70,6 +70,36 @@ describe("WorkspaceChart", () => {
     });
   });
 
+  it("leads out to the instrument's chart on TradingView, beside Save image", async () => {
+    const fetched = stubPlatform({
+      "/api/figures": { body: { points: chartPoints(10) } },
+      "/api/price-bands": { status: 404 },
+      "/api/external-symbols": {
+        body: [{ instrument_key: "NSE_EQ|INE002A01018", symbol: "NSE:RELIANCE", derived: false }],
+      },
+    });
+    renderPage(<WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" />);
+
+    const link = await screen.findByRole("link", { name: "RELIANCE on TradingView" });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://www.tradingview.com/chart/?symbol=NSE%3ARELIANCE",
+    );
+    expect(link).toHaveTextContent("TradingView");
+    expect(link.parentElement).toContainElement(screen.getByRole("button", { name: "Save image" }));
+    expect(asked(fetched)).toContain(
+      "/api/external-symbols?provider=tradingview&keys=NSE_EQ|INE002A01018",
+    );
+  });
+
+  it("offers no way to TradingView for an instrument it has no symbol for", async () => {
+    stub();
+    renderPage(<WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" />);
+    await screen.findByRole("button", { name: "Save image" });
+
+    expect(screen.queryByRole("link", { name: /TradingView/ })).toBeNull();
+  });
+
   it("links an index to its own page", () => {
     stub();
     renderPage(<WorkspaceChart instrumentKey="NSE_INDEX|Nifty Bank" symbol="Nifty Bank" />);
@@ -136,7 +166,7 @@ describe("WorkspaceChart, a sector's line", () => {
     expect(asked(fetched)).toContain("/api/sectors/bars?sector=BPO/ITeS&sessions=253");
   });
 
-  it("asks nothing the platform keeps only for an instrument", async () => {
+  it("asks nothing the platform keeps only for an instrument, and keeps its drawings", async () => {
     const fetched = stubLine();
     renderPage(<WorkspaceChart instrumentKey="SECTOR|Bank" symbol="Bank" />);
     await screen.findByRole("link", { name: "Bank" });
@@ -144,10 +174,16 @@ describe("WorkspaceChart, a sector's line", () => {
       expect(seriesKinds()).toContain("line");
     });
 
-    // No forecast, no corporate actions, no drawings, and no lists to put it on.
-    expect(asked(fetched).every((path) => path.startsWith("/api/sectors/bars"))).toBe(true);
-    expect(screen.queryByRole("toolbar", { name: "Drawing tools" })).toBeNull();
+    // No forecast, no corporate actions, and no lists to put it on.
+    expect(new Set(asked(fetched).map((path) => path.split("?")[0]))).toEqual(
+      new Set(["/api/sectors/bars", "/api/drawings"]),
+    );
     expect(screen.queryByRole("button", { name: /watchlists/i })).toBeNull();
+    // It exists only here: nothing to lead out to.
+    expect(screen.queryByRole("link", { name: /TradingView/ })).toBeNull();
+    // Drawn on as a company's chart is, under the line's own key.
+    expect(screen.getByRole("toolbar", { name: "Drawing tools" })).toBeVisible();
+    expect(asked(fetched)).toContain("/api/drawings?instrument_key=SECTOR|Bank");
   });
 });
 
@@ -167,8 +203,14 @@ describe("WorkspaceChart, a formula", () => {
     );
     expect(screen.getByText(/The high and low are approximate/)).toBeVisible();
     await waitFor(() => {
-      expect(asked(fetched)).toEqual(["/api/figures/formula?expr=RELIANCE/TCS&sessions=253"]);
+      expect(asked(fetched)).toContain("/api/figures/formula?expr=RELIANCE/TCS&sessions=253");
     });
+    // Its drawings are the formula's as written, and nothing else is asked.
+    expect(screen.getByRole("toolbar", { name: "Drawing tools" })).toBeVisible();
+    expect([...asked(fetched)].sort()).toEqual([
+      "/api/drawings?instrument_key==RELIANCE/TCS",
+      "/api/figures/formula?expr=RELIANCE/TCS&sessions=253",
+    ]);
     // Not a page of its own to lead to.
     expect(screen.queryByRole("link", { name: "RELIANCE/TCS" })).toBeNull();
   });

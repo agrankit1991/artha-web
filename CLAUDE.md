@@ -635,10 +635,18 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   sector's line is asked for at most `MOST_SECTOR_SESSIONS` (1,500, what
   the platform keeps), so "Max" on one is six years. **What the platform
   keeps only for an instrument is left off the other two:** the forecast,
-  corporate actions, the reader's lists (no right-click menu on a sector's
-  row beside the charts either) and **drawings**, which the platform
-  refuses to keep against a key that is not an instrument's; a known gap,
-  not a choice. `WorkspaceChart` names what it draws through `Named`: a
+  corporate actions and the reader's lists (no right-click menu on a
+  sector's row beside the charts either). **Drawings are kept on all
+  three** (the owner, on a sector's chart the evening it shipped without
+  them: "tools are not coming now, lines, scale, etc"): `drawingsOf` is the
+  chart's key whichever kind it is, and the platform keeps a drawing
+  against it since its migration 0050. That needed more than leave: a
+  sector's line was drawn again every evening and moved under anything
+  drawn on it, so the platform now adds each evening's candle and leaves
+  the earlier ones as kept (its notes, "A sector's line is continued").
+  Limits, the platform's: a drawing on a formula is the formula's as
+  written, and one on a ratio near 0.01 lands on the nearest 0.0001.
+  `WorkspaceChart` names what it draws through `Named`: a
   sector leads to its page, carries a mark saying how its line is built
   and that long spans read high (`SECTOR_LINE_MEANING`: the platform
   weighs each company by its market value today, measured against the
@@ -666,12 +674,28 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   owner's word ("ship it"), the platform first, then this:** web
   `0c87f6e`, `3bec2c8`; the live bundle holds the new code, and on
   production the platform's own formula route, called directly in a
-  read-only transaction, worked `RELIANCE/TCS`, `HDFCBANK / [Nifty Bank] *
-100`, `BAJAJ-AUTO - M&M` and `[Bank] / [Sugar]` out in under a second
-  each and refused `RELIANSE/TCS` in the words above. **Not verified:**
+  read-only transaction, worked `RELIANCE/TCS`, a company over an index
+  times a hundred, `BAJAJ-AUTO - M&M` and `[Bank] / [Sugar]` out in under a
+  second each and refused `RELIANSE/TCS` in the words above. **Not verified:**
   nobody has seen the page signed in on the live site (the endpoints answer
   401 signed out, and a session is never forged on production), so the
-  browser against the real platform is still unseen.
+  browser against the real platform is still unseen. The owner has since
+  used it there (sorted the sectors list, charted a sector), which is how
+  the missing drawing tools were found.
+- **The way out to TradingView from the Chart view** (2026-11-28, the
+  owner: "in watchlist chart view add a button to view it in trading view,
+  it could be near Save image", "at least for items which can be available
+  in tradingview"). `TradingViewLink` already stood beside Save image on
+  the company page; `WorkspaceChart` never gave it a symbol. It now reads
+  the instrument's (`fetchExternalSymbols`, one small request a chart) and
+  the link reads "TradingView" there (`reads="service"`, through
+  `ChartInstrument.linkReads`), since the chart already names the
+  instrument above it; elsewhere it still reads the instrument's name.
+  **No link for what TradingView has not got:** an instrument with no
+  symbol on record, a sector's line, and a formula (TradingView can chart
+  `NSE:RELIANCE/NSE:TCS`, but a formula's names are resolved on the
+  platform; not built). Not seen in a browser: the scratch preview charts
+  sectors and formulas only.
 - **The share card** (`src/lib/shareCard.ts`, rebranded 2026-09-30): the
   dark mode's surfaces and its rise and fall, Geist for words and figures,
   the name in the logo's two colours with the logo before it. A canvas

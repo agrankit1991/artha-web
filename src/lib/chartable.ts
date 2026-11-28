@@ -63,8 +63,8 @@ export function formulaKey(written: string): string {
 
 /**
  * Whether a key is an instrument's: something the platform keeps lists,
- * drawings, forecasts and corporate actions for, as it keeps none for a
- * sector's line or a formula.
+ * forecasts and corporate actions for, as it keeps none for a sector's
+ * line or a formula. Drawings it keeps for all three.
  *
  * @param key - A chart's key.
  * @returns True for a company or an index.

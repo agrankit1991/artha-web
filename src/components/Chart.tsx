@@ -173,6 +173,8 @@ export interface ChartInstrument {
   symbol?: string | undefined;
   /** Whether that symbol was guessed rather than confirmed. */
   derived?: boolean | undefined;
+  /** What its link out reads: its label, or the service's name (`TradingViewLink`). */
+  linkReads?: "label" | "service" | undefined;
 }
 
 interface ChartProps {
@@ -640,6 +642,7 @@ export function Chart({
           label={instrument.label}
           symbol={instrument.symbol}
           derived={instrument.derived}
+          reads={instrument.linkReads}
         />
       ))}
     </div>

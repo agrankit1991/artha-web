@@ -7,9 +7,14 @@
  * series (`src/lib/chartable.ts`, 2026-11-28). Both come from the platform
  * in an instrument's shape, so they are drawn the same way; what the
  * platform keeps only for an instrument is left off them: the forecast,
- * corporate actions, the reader's lists, and drawings (the platform refuses
- * to keep one against a key that is not an instrument's). A sector's line
- * carries a mark saying how it is built and that long spans read high.
+ * corporate actions and the reader's lists. **Drawings are kept on all
+ * three** (the owner, on a sector's chart the day it shipped without them:
+ * "tools are not coming now, lines, scale, etc"): the platform keeps one
+ * against a chart's key whichever kind it is, and a sector's line is added
+ * to each evening and never drawn again, so a line across it stays where
+ * it was put. A drawing on a formula belongs to the formula as written. A
+ * sector's line carries a mark saying how it is built and that long spans
+ * read high.
  *
  * The same `PriceChart` as everywhere -- shape, scale, indicators, the
  * forecast band, Save image -- fed the same server-computed figures, so a
@@ -22,8 +27,13 @@
 import { type SyntheticEvent, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import type { SearchHit } from "@/api/client";
-import { fetchChartSeries, fetchCorporateActions, fetchPriceBands } from "@/api/client";
+import type { KnownSymbol, SearchHit } from "@/api/client";
+import {
+  fetchChartSeries,
+  fetchCorporateActions,
+  fetchExternalSymbols,
+  fetchPriceBands,
+} from "@/api/client";
 import type { Series } from "@/components/Chart";
 import { Chip } from "@/components/Chip";
 import { Failed } from "@/components/Failed";
@@ -101,6 +111,16 @@ export function WorkspaceChart({
     [instrument, instrumentKey],
   );
   const forecast = useResource(loadForecast);
+
+  // The way out to TradingView, beside Save image, for what TradingView has:
+  // an instrument whose symbol there is on record. A sector's line exists
+  // only here, and a formula's names are the platform's to resolve.
+  const loadSymbols = useCallback(
+    (): Promise<Record<string, KnownSymbol>> =>
+      instrument ? fetchExternalSymbols([instrumentKey]) : Promise.resolve({}),
+    [instrument, instrumentKey],
+  );
+  const onTradingView = useResource(loadSymbols).data?.[instrumentKey];
 
   // Kept as the reader moves down the list, as TradingView keeps a chart's
   // comparisons: "this company against the Nifty" is asked of each in turn.
@@ -226,12 +246,18 @@ export function WorkspaceChart({
           points={shared?.points ?? chart.data?.points ?? null}
           forecast={forecast.data ?? null}
           loading={chart.loading}
-          instrument={{ label: symbol }}
+          instrument={{
+            label: symbol,
+            symbol: onTradingView?.symbol,
+            derived: onTradingView?.derived,
+            linkReads: "service",
+          }}
           extra={shared?.extra ?? extra}
           markers={markers}
+          drawingsOf={instrumentKey}
           takesKeys={takesKeys}
-          // Kept by the platform for an instrument only.
-          {...(instrument ? { drawingsOf: instrumentKey, listsOf: { instrumentKey, symbol } } : {})}
+          // Only an instrument can be put on a list.
+          {...(instrument ? { listsOf: { instrumentKey, symbol } } : {})}
           lead={lead}
           trail={controls}
           range={
