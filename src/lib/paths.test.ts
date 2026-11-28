@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   companyPath,
   hitPath,
+  keptListPath,
   newsPath,
   populationPath,
   scopeFromParams,
@@ -12,6 +13,17 @@ import {
   withScope,
   workspacePath,
 } from "./paths";
+
+describe("a kept list's path", () => {
+  it("names the list, and where it was opened from and how to show it when told", () => {
+    const sugar = { kind: "sector" as const, key: "Sugar" };
+
+    expect(keptListPath(sugar)).toBe("/watchlists?kept=sector&key=Sugar");
+    expect(keptListPath(sugar, { from: { kind: "sectors", key: "all" }, view: "chart" })).toBe(
+      "/watchlists?kept=sector&key=Sugar&from=sectors%3Aall&view=chart",
+    );
+  });
+});
 
 describe("paths", () => {
   it("names a company by its NSE symbol, as the previous project did", () => {

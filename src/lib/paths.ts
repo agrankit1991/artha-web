@@ -180,10 +180,19 @@ export function watchlistPath(watchlistId: number): string {
  * The watchlist page showing one of the lists the platform keeps.
  *
  * @param source - Which kept list.
+ * @param opened - The list it is opened from, for the way back, and the
+ *   view to show it in; neither by default, the reader's last view then.
  * @returns The path, with the list named in the query as `keptParams` spells it.
  */
-export function keptListPath(source: KeptSource): string {
-  return `${PATHS.watchlists}?${keptParams(new URLSearchParams(), source).toString()}`;
+export function keptListPath(
+  source: KeptSource,
+  opened: { from?: KeptSource; view?: "table" | "chart" } = {},
+): string {
+  const query = keptParams(new URLSearchParams(), source, opened.from ?? null);
+  if (opened.view !== undefined) {
+    query.set("view", opened.view);
+  }
+  return `${PATHS.watchlists}?${query.toString()}`;
 }
 
 /**

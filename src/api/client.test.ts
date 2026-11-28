@@ -7,6 +7,7 @@ import {
   createWatchlistSection,
   deleteWatchlistSection,
   fetchAccount,
+  fetchChartSeries,
   fetchHello,
   fetchMoverList,
   fetchMovers,
@@ -31,6 +32,55 @@ import {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("what a chart draws, whatever its key names", () => {
+  const asked = (fetchMock: ReturnType<typeof stubPlatform>): string[] =>
+    fetchMock.mock.calls.map(([path]) => decodeURIComponent(path).replaceAll("+", " "));
+
+  it("asks for an instrument's stored figures by its key", async () => {
+    const fetchMock = stubPlatform({ "/api": { body: { instrument_key: "k", points: [] } } });
+
+    await fetchChartSeries("NSE_EQ|INE002A01018", 64);
+    await fetchChartSeries("NSE_INDEX|Nifty 50");
+
+    expect(asked(fetchMock)).toEqual([
+      "/api/figures?key=NSE_EQ|INE002A01018&sessions=64",
+      "/api/figures?key=NSE_INDEX|Nifty 50&sessions=250",
+    ]);
+  });
+
+  it("asks for a sector's line by its name, for no more than the platform keeps", async () => {
+    const fetchMock = stubPlatform({ "/api": { body: { instrument_key: "k", points: [] } } });
+
+    await fetchChartSeries("SECTOR|BPO/ITeS", 253);
+    // "Max" on a price chart is fifty years; a line is six.
+    await fetchChartSeries("SECTOR|Bank", 12500);
+
+    expect(asked(fetchMock)).toEqual([
+      "/api/sectors/bars?sector=BPO/ITeS&sessions=253",
+      "/api/sectors/bars?sector=Bank&sessions=1500",
+    ]);
+  });
+
+  it("asks for a formula as written, and passes on why one was refused", async () => {
+    const fetchMock = stubPlatform({
+      "/api/figures/formula": {
+        statusFor: (path) => (path.includes("RELIANSE") ? 422 : 200),
+        bodyFor: (path) =>
+          path.includes("RELIANSE")
+            ? { detail: "nothing listed is called 'RELIANSE'" }
+            : { instrument_key: "=RELIANCE/TCS", points: [] },
+      },
+    });
+
+    await fetchChartSeries("=RELIANCE/TCS", 22);
+    await expect(fetchChartSeries("=RELIANSE/TCS")).rejects.toThrow(
+      "nothing listed is called 'RELIANSE'",
+    );
+
+    expect(asked(fetchMock)[0]).toBe("/api/figures/formula?expr=RELIANCE/TCS&sessions=22");
+  });
 });
 
 describe("requests", () => {

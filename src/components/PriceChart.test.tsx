@@ -117,6 +117,12 @@ describe("PriceChart", () => {
     expect(traded[1]?.color).toBe(FALL);
   });
 
+  it("draws no volume for a series that has none, as an index or a sector's line", () => {
+    draw({ points: chartPoints(3).map((point) => ({ ...point, volume: 0 })) });
+
+    expect(seriesKinds()).not.toContain("histogram");
+  });
+
   it("adds an average when one is asked for", async () => {
     draw({ initialOverlays: ["sma_50"] });
     expect(within(legend()).queryByText("SMA 20")).not.toBeInTheDocument();

@@ -66,7 +66,9 @@ describe("KeptListView, every sector as a row", () => {
     expect(await screen.findByRole("heading", { name: /All sectors/ })).toBeVisible();
     expect(await screen.findByRole("rowheader", { name: "Financials" })).toBeVisible();
     expect(screen.getByRole("rowheader", { name: "Food, drink and farming" })).toBeVisible();
-    expect(screen.getByText(/this list has no charts.*Figures as of 27 Nov 2026\./)).toBeVisible();
+    expect(
+      screen.getByText(/In the Chart view each sector is a line.*Figures as of 27 Nov 2026\./),
+    ).toBeVisible();
     // Not instruments: nothing is asked of the kept lists' rows, and there is no list to save.
     expect(fetched.mock.calls.map((call) => call[0])).toEqual(["/api/sectors"]);
     expect(screen.queryByRole("button", { name: /Save list/ })).toBeNull();

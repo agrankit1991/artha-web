@@ -68,7 +68,7 @@ const DESCRIPTIONS: Record<KeptSource["kind"], string> = {
   sector: "Its companies, by symbol.",
   indices: "Open one to see the companies it holds.",
   sectors:
-    "Every sector as a row under broad headings, each figure its companies' median. A sector has no price of its own, so this list has no charts: open a sector's companies to chart them.",
+    "Every sector as a row under broad headings, each figure its companies' median. In the Chart view each sector is a line built from its companies, counting by their size, so its moves there differ from these.",
   movers:
     "The whole market's top twenty-five on the latest session. The Movers page ranks within any index or sector.",
   strategy: "Its picks on its latest backtest, by rank: Held is what it holds today.",

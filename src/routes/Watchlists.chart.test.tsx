@@ -10,6 +10,7 @@ import {
   chartPoints,
   renderPage,
   stubPlatform,
+  sectorSummary,
   watchedInstrument,
   watchlistPage,
   watchlistSummary,
@@ -300,6 +301,77 @@ describe("Watchlists, the Chart view", () => {
 
     expect(await screen.findByRole("heading", { name: "Long term" })).toBeVisible();
     expect(readPreferences().watchlistView).toBe("table");
+  });
+});
+
+describe("Watchlists, every sector charted", () => {
+  function stubSectors(): ReturnType<typeof stubPlatform> {
+    return stubPlatform({
+      "/api/sectors/bars": { body: { points: chartPoints(10) } },
+      "/api/sectors": {
+        body: [
+          sectorSummary({
+            sector: "Bank",
+            companies: 41,
+            index_close: "345.8983",
+            index_change_percent: "1.25",
+          }),
+          sectorSummary({
+            sector: "Sugar",
+            companies: 16,
+            index_close: "90.0000",
+            index_change_percent: "-0.75",
+          }),
+          // No line: nothing to chart, so not among the rows.
+          sectorSummary({ sector: "Tyres", index_close: null, index_change_percent: null }),
+        ],
+      },
+      "/api/figures/formula": { body: { points: chartPoints(10) } },
+      "/api/kept-lists": { body: { indices: [], sectors: [], movers: [], strategies: [] } },
+      "/api/watchlists": { body: [] },
+    });
+  }
+
+  it("lists each sector's line under the broad headings, and charts the first", async () => {
+    const fetched = stubSectors();
+    renderPage(<Watchlists />, { at: "/watchlists?kept=sectors&key=all&view=chart" });
+
+    const list = await screen.findByRole("list", { name: "All sectors" });
+    expect(
+      within(list)
+        .getAllByRole("heading", { level: 3 })
+        .map((one) => one.textContent),
+    ).toEqual(["Financials", "Food, drink and farming"]);
+    // The line's own move, its companies weighted by size.
+    expect(within(list).getByRole("button", { name: /Bank/ })).toHaveTextContent("+1.25%");
+    expect(within(list).queryByRole("button", { name: /Tyres/ })).toBeNull();
+    // The first sector is charted, from its line.
+    expect(await screen.findByRole("link", { name: "Bank" })).toHaveAttribute(
+      "href",
+      "/sector/bank",
+    );
+    await waitFor(() => {
+      expect(asked(fetched)).toContain("/api/sectors/bars?sector=Bank&sessions=253");
+    });
+    // What the figure beside the name is, in words for sectors.
+    expect(screen.getAllByTitle(/The middle sector's move today/).length).toBeGreaterThan(0);
+
+    await userEvent.click(within(list).getByRole("button", { name: /Sugar/ }));
+    expect(await screen.findByRole("link", { name: "Sugar" })).toBeVisible();
+  });
+
+  it("charts a formula typed beside a chart, kept in the address", async () => {
+    const fetched = stubSectors();
+    renderPage(<Watchlists />, { at: "/watchlists?kept=sectors&key=all&view=chart" });
+    const box = await screen.findByRole("textbox", { name: "Formula to chart" });
+
+    await userEvent.type(box, "{[}Bank{]}/{[}Sugar{]}{Enter}");
+
+    // Named as written, no row of the list being it.
+    expect(await screen.findByText("[Bank]/[Sugar]")).toBeVisible();
+    await waitFor(() => {
+      expect(asked(fetched)).toContain("/api/figures/formula?expr=[Bank]/[Sugar]&sessions=253");
+    });
   });
 });
 

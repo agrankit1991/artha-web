@@ -561,14 +561,13 @@ describe("Watchlists, every sector on one list", () => {
     });
   }
 
-  it("stays a table when the charts are asked for, a sector having no price to chart", async () => {
+  it("stays the table of every sector in the Table view", async () => {
     const fetched = stubSectors();
-    renderPage(<Watchlists />, { at: "/watchlists?kept=sectors&key=all&view=chart" });
+    renderPage(<Watchlists />, { at: "/watchlists?kept=sectors&key=all&view=table" });
 
     expect(await screen.findByRole("rowheader", { name: "Food, drink and farming" })).toBeVisible();
     expect(screen.getByRole("table", { name: "Sectors" })).toBeVisible();
-    // No list beside a chart, and no rows asked for one.
-    expect(screen.queryByRole("region", { name: /beside the chart/ })).toBeNull();
+    // Not instruments: nothing is asked of the kept lists' rows.
     expect(fetched.mock.calls.some((call) => call[0].startsWith("/api/kept-lists/rows"))).toBe(
       false,
     );

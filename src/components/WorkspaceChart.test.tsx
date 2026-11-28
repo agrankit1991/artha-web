@@ -57,9 +57,7 @@ function asked(fetched: ReturnType<typeof stubPlatform>): string[] {
 describe("WorkspaceChart", () => {
   it("charts the instrument it is given, linking to its page", async () => {
     const fetched = stub();
-    renderPage(
-      <WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" isIndex={false} />,
-    );
+    renderPage(<WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" />);
 
     expect(await screen.findByRole("link", { name: "RELIANCE" })).toHaveAttribute(
       "href",
@@ -74,7 +72,7 @@ describe("WorkspaceChart", () => {
 
   it("links an index to its own page", () => {
     stub();
-    renderPage(<WorkspaceChart instrumentKey="NSE_INDEX|Nifty Bank" symbol="Nifty Bank" isIndex />);
+    renderPage(<WorkspaceChart instrumentKey="NSE_INDEX|Nifty Bank" symbol="Nifty Bank" />);
     expect(screen.getByRole("link", { name: "Nifty Bank" })).toHaveAttribute(
       "href",
       "/index/nifty-bank",
@@ -83,9 +81,7 @@ describe("WorkspaceChart", () => {
 
   it("lays another instrument over the price, and takes it off again", async () => {
     const fetched = stub();
-    renderPage(
-      <WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" isIndex={false} />,
-    );
+    renderPage(<WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" />);
 
     await userEvent.type(screen.getByRole("combobox", { name: "Compare with" }), "nif");
     await userEvent.click(await screen.findByRole("option", { name: /NIFTY 50/ }));
@@ -108,17 +104,110 @@ describe("WorkspaceChart", () => {
       "/api/figures": { status: 500, body: { detail: "figures unavailable" } },
       "/api/price-bands": { status: 404 },
     });
-    renderPage(<WorkspaceChart instrumentKey="NSE_EQ|X" symbol="X" isIndex={false} />);
+    renderPage(<WorkspaceChart instrumentKey="NSE_EQ|X" symbol="X" />);
     expect(await screen.findByText(/figures unavailable/i)).toBeVisible();
+  });
+});
+
+describe("WorkspaceChart, a sector's line", () => {
+  function stubLine(): ReturnType<typeof stubPlatform> {
+    return stubPlatform({ "/api/sectors/bars": { body: { points: chartPoints(10) } } });
+  }
+
+  it("charts a sector from its line, with how the line is built and the way to its companies", async () => {
+    const fetched = stubLine();
+    renderPage(<WorkspaceChart instrumentKey="SECTOR|BPO/ITeS" symbol="BPO/ITeS" />);
+
+    expect(await screen.findByRole("link", { name: "BPO/ITeS" })).toHaveAttribute(
+      "href",
+      "/sector/bpo-ites",
+    );
+    expect(screen.getByRole("link", { name: "Its companies" })).toHaveAttribute(
+      "href",
+      "/watchlists?kept=sector&key=BPO%2FITeS&from=sectors%3Aall&view=chart",
+    );
+    await userEvent.hover(
+      screen.getByRole("button", { name: "What how this line is built means" }),
+    );
+    expect(screen.getByText(/Further back it reads too high/)).toBeVisible();
+    await waitFor(() => {
+      expect(seriesKinds()).toContain("line");
+    });
+    expect(asked(fetched)).toContain("/api/sectors/bars?sector=BPO/ITeS&sessions=253");
+  });
+
+  it("asks nothing the platform keeps only for an instrument", async () => {
+    const fetched = stubLine();
+    renderPage(<WorkspaceChart instrumentKey="SECTOR|Bank" symbol="Bank" />);
+    await screen.findByRole("link", { name: "Bank" });
+    await waitFor(() => {
+      expect(seriesKinds()).toContain("line");
+    });
+
+    // No forecast, no corporate actions, no drawings, and no lists to put it on.
+    expect(asked(fetched).every((path) => path.startsWith("/api/sectors/bars"))).toBe(true);
+    expect(screen.queryByRole("toolbar", { name: "Drawing tools" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /watchlists/i })).toBeNull();
+  });
+});
+
+describe("WorkspaceChart, a formula", () => {
+  it("charts what a formula works out to, named as it was written", async () => {
+    const fetched = stubPlatform({
+      "/api/figures/formula": { body: { points: chartPoints(10) } },
+    });
+    renderPage(
+      <WorkspaceChart instrumentKey="=RELIANCE/TCS" symbol="RELIANCE/TCS" onChart={vi.fn()} />,
+    );
+
+    expect(await screen.findByText("RELIANCE/TCS")).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Formula to chart" })).toHaveValue("RELIANCE/TCS");
+    await userEvent.hover(
+      screen.getByRole("button", { name: "What how a formula is charted means" }),
+    );
+    expect(screen.getByText(/The high and low are approximate/)).toBeVisible();
+    await waitFor(() => {
+      expect(asked(fetched)).toEqual(["/api/figures/formula?expr=RELIANCE/TCS&sessions=253"]);
+    });
+    // Not a page of its own to lead to.
+    expect(screen.queryByRole("link", { name: "RELIANCE/TCS" })).toBeNull();
+  });
+
+  it("takes a formula typed beside any chart, on Enter, and nothing from an empty box", async () => {
+    stub();
+    const onChart = vi.fn();
+    renderPage(
+      <WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" onChart={onChart} />,
+    );
+    const box = await screen.findByRole("textbox", { name: "Formula to chart" });
+    expect(box).toHaveValue("");
+
+    await userEvent.type(box, "   {Enter}");
+    expect(onChart).not.toHaveBeenCalled();
+    await userEvent.clear(box);
+    await userEvent.type(box, " RELIANCE / {[}Nifty 50{]} {Enter}");
+
+    expect(onChart).toHaveBeenCalledExactlyOnceWith("=RELIANCE / [Nifty 50]");
+  });
+
+  it("offers no box where there is nowhere to chart a formula, and says why one was refused", async () => {
+    stubPlatform({
+      "/api/figures/formula": {
+        status: 422,
+        body: { detail: "nothing listed is called 'RELIANSE'" },
+      },
+    });
+    renderPage(<WorkspaceChart instrumentKey="=RELIANSE/TCS" symbol="RELIANSE/TCS" />);
+
+    expect(await screen.findByText(/nothing listed is called 'RELIANSE'/i)).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Formula to chart" })).toBeNull();
   });
 });
 
 describe("WorkspaceChart, marks", () => {
   it("marks a company's bonuses, and offers no strategy's trades", async () => {
     stub();
-    renderPage(
-      <WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" isIndex={false} />,
-    );
+    renderPage(<WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" />);
 
     await waitFor(() => {
       const last = chartCalls.createSeriesMarkers.mock.calls.at(-1) as
@@ -132,7 +221,7 @@ describe("WorkspaceChart, marks", () => {
 
   it("asks nothing about an index's corporate actions", async () => {
     const fetched = stub();
-    renderPage(<WorkspaceChart instrumentKey="NSE_INDEX|Nifty 50" symbol="Nifty 50" isIndex />);
+    renderPage(<WorkspaceChart instrumentKey="NSE_INDEX|Nifty 50" symbol="Nifty 50" />);
     await screen.findByRole("link", { name: "Nifty 50" });
     expect(asked(fetched).some((path) => path.includes("corporate-actions"))).toBe(false);
   });
@@ -152,9 +241,7 @@ describe("WorkspaceChart, a comparison with a gap", () => {
       "/api/price-bands": { status: 404 },
       "/api/search": { body: [NIFTY] },
     });
-    renderPage(
-      <WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" isIndex={false} />,
-    );
+    renderPage(<WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" />);
 
     await userEvent.type(screen.getByRole("combobox", { name: "Compare with" }), "nif");
     await userEvent.click(await screen.findByRole("option", { name: /NIFTY 50/ }));
@@ -188,9 +275,7 @@ describe("WorkspaceChart, a comparison with less history", () => {
 
   it("starts every line at the first session they all have, and says so", async () => {
     stubFrom("2026-09-07", 4);
-    renderPage(
-      <WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" isIndex={false} />,
-    );
+    renderPage(<WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" />);
     await compareWithNifty();
 
     // Node writes September "Sept" in en-IN.
@@ -209,9 +294,7 @@ describe("WorkspaceChart, a comparison with less history", () => {
 
   it("keeps the whole history where the compared line has as much", async () => {
     stubFrom("2026-09-01", 10);
-    renderPage(
-      <WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" isIndex={false} />,
-    );
+    renderPage(<WorkspaceChart instrumentKey="NSE_EQ|INE002A01018" symbol="RELIANCE" />);
     await compareWithNifty();
 
     expect(await screen.findByText(/Read in per cent from the first session shown/)).toBeVisible();

@@ -3,6 +3,14 @@
  * beside it, drawn as the company page draws it, with other instruments laid
  * over it for comparison.
  *
+ * What is charted may also be a sector's line or a formula over several
+ * series (`src/lib/chartable.ts`, 2026-11-28). Both come from the platform
+ * in an instrument's shape, so they are drawn the same way; what the
+ * platform keeps only for an instrument is left off them: the forecast,
+ * corporate actions, the reader's lists, and drawings (the platform refuses
+ * to keep one against a key that is not an instrument's). A sector's line
+ * carries a mark saying how it is built and that long spans read high.
+ *
  * The same `PriceChart` as everywhere -- shape, scale, indicators, the
  * forecast band, Save image -- fed the same server-computed figures, so a
  * chart here and on the company page cannot disagree. Compared instruments
@@ -11,14 +19,15 @@
  * axis make the cheaper ones flat lines along the bottom.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { type SyntheticEvent, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { SearchHit } from "@/api/client";
-import { fetchCorporateActions, fetchFigures, fetchPriceBands } from "@/api/client";
+import { fetchChartSeries, fetchCorporateActions, fetchPriceBands } from "@/api/client";
 import type { Series } from "@/components/Chart";
 import { Chip } from "@/components/Chip";
 import { Failed } from "@/components/Failed";
+import { Hint } from "@/components/Hint";
 import { InstrumentPicker } from "@/components/InstrumentPicker";
 import { PriceChart } from "@/components/PriceChart";
 import { RangeSelector } from "@/components/RangeSelector";
@@ -26,19 +35,33 @@ import { useChartRange } from "@/hooks/useChartRange";
 import { useResource } from "@/hooks/useResource";
 import { MOST_SERIES, PRICE_LINE, SERIES_COLOURS } from "@/lib/chartPalette";
 import { actionMarkers } from "@/lib/chartMarkers";
+import { type Chartable, chartableOf, formulaKey } from "@/lib/chartable";
 import type { ChartSync } from "@/lib/chartSync";
 import { formatDay, toNumber } from "@/lib/format";
-import { companyPath, populationPath } from "@/lib/paths";
+import { ALL_SECTORS } from "@/lib/keptLists";
+import { companyPath, keptListPath, populationPath } from "@/lib/paths";
 import { PRICE_RANGES } from "@/lib/priceRanges";
 
 /** How many instruments may be laid over the chart: the palette's colours, less the price's. */
 const MOST_COMPARED = MOST_SERIES - 1;
 
+/** How a sector's line is built and what it cannot say, behind a mark beside its name. */
+const SECTOR_LINE_MEANING =
+  "A sector has no price, so this line is built from its companies: each day's candle is their moves from the day before, each company counting by its market value today, on a level that started at 100. Over a year it tracks the exchange's sector indices closely. Further back it reads too high, because today's largest companies are the ones that grew and only companies still listed are counted. It differs from the list's median figures, which count every company once. It has no volume.";
+
+/** What a formula's candle is, behind a mark beside it. */
+const FORMULA_MEANING =
+  "Worked out day by day over the days every name has. The open and close are exact. The high and low are approximate: the formula is applied to each name's open, high, low and close and the candle spans the results, but the names did not all peak at the same moment.";
+
 interface WorkspaceChartProps {
+  /** What is charted: an instrument's key, a sector's line or a formula (`chartableOf`). */
   instrumentKey: string;
   symbol: string;
-  /** Whether it is an index, whose page is a population's rather than a company's. */
-  isIndex: boolean;
+  /**
+   * Chart something else here, by its key: given, the chart offers a box to
+   * type a formula into, as TradingView takes one in its symbol search.
+   */
+  onChart?: (key: string) => void;
   /** A group of charts this one keeps in step with, when laid out beside others. */
   sync?: ChartSync;
   /** How tall the price is drawn: shorter when several charts share the space. */
@@ -58,26 +81,32 @@ interface WorkspaceChartProps {
 export function WorkspaceChart({
   instrumentKey,
   symbol,
-  isIndex,
+  onChart,
   sync,
   height,
   controls,
   takesKeys = true,
 }: WorkspaceChartProps): React.JSX.Element {
   const [sessions, setSessions] = useChartRange();
+  const what = useMemo(() => chartableOf(instrumentKey), [instrumentKey]);
+  // The platform keeps these for an instrument only.
+  const instrument = what.kind === "company" || what.kind === "index";
   const loadChart = useCallback(
-    () => fetchFigures(instrumentKey, sessions),
+    () => fetchChartSeries(instrumentKey, sessions),
     [instrumentKey, sessions],
   );
   const chart = useResource(loadChart);
-  const loadForecast = useCallback(() => fetchPriceBands(instrumentKey), [instrumentKey]);
+  const loadForecast = useCallback(
+    () => (instrument ? fetchPriceBands(instrumentKey) : Promise.resolve(null)),
+    [instrument, instrumentKey],
+  );
   const forecast = useResource(loadForecast);
 
   // Kept as the reader moves down the list, as TradingView keeps a chart's
   // comparisons: "this company against the Nifty" is asked of each in turn.
   const [compared, setCompared] = useState<{ key: string; label: string }[]>([]);
   const loadCompared = useCallback(
-    () => Promise.all(compared.map((one) => fetchFigures(one.key, sessions))),
+    () => Promise.all(compared.map((one) => fetchChartSeries(one.key, sessions))),
     [compared, sessions],
   );
   const comparedFigures = useResource(loadCompared);
@@ -123,10 +152,11 @@ export function WorkspaceChart({
     };
   }, [chart.data, extra]);
 
-  // An index has no corporate actions; a company's bonuses and splits are marked.
+  // Only a company has corporate actions; its bonuses and splits are marked.
+  const company = what.kind === "company";
   const loadActions = useCallback(
-    () => (isIndex ? Promise.resolve([]) : fetchCorporateActions(instrumentKey)),
-    [isIndex, instrumentKey],
+    () => (company ? fetchCorporateActions(instrumentKey) : Promise.resolve([])),
+    [company, instrumentKey],
   );
   const actions = useResource(loadActions);
   const markers = useMemo(() => actionMarkers(actions.data ?? []), [actions.data]);
@@ -143,12 +173,15 @@ export function WorkspaceChart({
   // chart (`PriceChart`), the span going under the plot.
   const lead = (
     <>
-      <Link
-        to={isIndex ? populationPath("index", instrumentKey) : companyPath(instrumentKey, symbol)}
-        className="mr-2 text-lg font-semibold text-primary hover:underline"
-      >
-        {symbol}
-      </Link>
+      <Named what={what} symbol={symbol} />
+      {onChart !== undefined && (
+        <FormulaBox
+          // Its own text per chart, started from the formula charted.
+          key={instrumentKey}
+          written={what.kind === "formula" ? what.formula : ""}
+          onChart={onChart}
+        />
+      )}
       <div className="w-40">
         <InstrumentPicker
           label="Compare with"
@@ -196,9 +229,9 @@ export function WorkspaceChart({
           instrument={{ label: symbol }}
           extra={shared?.extra ?? extra}
           markers={markers}
-          drawingsOf={instrumentKey}
           takesKeys={takesKeys}
-          listsOf={{ instrumentKey, symbol }}
+          // Kept by the platform for an instrument only.
+          {...(instrument ? { drawingsOf: instrumentKey, listsOf: { instrumentKey, symbol } } : {})}
           lead={lead}
           trail={controls}
           range={
@@ -214,5 +247,86 @@ export function WorkspaceChart({
         />
       )}
     </section>
+  );
+}
+
+/**
+ * What is charted, named: a company or an index leading to its page, a
+ * sector leading to its page with how its line is built and the way to its
+ * companies, a formula as it was written.
+ */
+function Named({ what, symbol }: { what: Chartable; symbol: string }): React.JSX.Element {
+  if (what.kind === "formula") {
+    return (
+      <span className="mr-2 flex items-center gap-1 text-lg font-semibold">
+        {what.formula}
+        <Hint term="how a formula is charted" text={FORMULA_MEANING} className="font-normal" />
+      </span>
+    );
+  }
+  if (what.kind === "sector") {
+    return (
+      <span className="mr-2 flex items-center gap-2">
+        <Link
+          to={populationPath("sector", what.sector)}
+          className="text-lg font-semibold text-primary hover:underline"
+        >
+          {what.sector}
+        </Link>
+        <Hint term="how this line is built" text={SECTOR_LINE_MEANING} />
+        <Link
+          to={keptListPath(
+            { kind: "sector", key: what.sector },
+            { from: ALL_SECTORS, view: "chart" },
+          )}
+          className="text-xs text-primary hover:underline"
+        >
+          Its companies
+        </Link>
+      </span>
+    );
+  }
+  return (
+    <Link
+      to={what.kind === "index" ? populationPath("index", what.key) : companyPath(what.key, symbol)}
+      className="mr-2 text-lg font-semibold text-primary hover:underline"
+    >
+      {symbol}
+    </Link>
+  );
+}
+
+/**
+ * A box to type a formula into, charted on Enter: `RELIANCE/TCS`, a
+ * company against an index, a sector's share of another.
+ */
+function FormulaBox({
+  written,
+  onChart,
+}: {
+  written: string;
+  onChart: (key: string) => void;
+}): React.JSX.Element {
+  const [typed, setTyped] = useState(written);
+  const chart = (event: SyntheticEvent): void => {
+    event.preventDefault();
+    if (typed.trim() !== "") {
+      onChart(formulaKey(typed));
+    }
+  };
+  return (
+    <form onSubmit={chart} className="flex items-center gap-1">
+      <input
+        aria-label="Formula to chart"
+        placeholder="Formula: RELIANCE/TCS"
+        title="Chart arithmetic over companies, indices and sectors: + - * / and brackets. Put a name with a space in square brackets, as [Nifty 50]. Press Enter."
+        value={typed}
+        onChange={(event) => {
+          setTyped(event.target.value);
+        }}
+        // Its keys are typing: not the list's arrows or a drawing tool's.
+        className="h-8 w-44 rounded-md border bg-background px-2 text-sm"
+      />
+    </form>
   );
 }

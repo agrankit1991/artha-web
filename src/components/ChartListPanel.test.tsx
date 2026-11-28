@@ -254,6 +254,28 @@ describe("ChartListPanel, removing and keeping the chosen row in view", () => {
   });
 });
 
+describe("rows that are not instruments", () => {
+  it("leaves a right-click on a sector's line to the browser, there being no list to put it on", () => {
+    renderPage(
+      <ChartListPanel
+        title="All sectors"
+        rows={[{ ...row("Bank"), instrument_key: "SECTOR|Bank" }, row("AAA")]}
+        active={null}
+        onChoose={vi.fn<Choose>()}
+        summaryMeaning="The middle sector's move"
+      />,
+    );
+
+    const untouched = fireEvent.contextMenu(screen.getByRole("button", { name: /Bank/ }));
+
+    // Not prevented, and no menu of the reader's lists.
+    expect(untouched).toBe(true);
+    expect(screen.queryByRole("menu")).toBeNull();
+    // The list's own figure is said in the caller's words for these rows.
+    expect(screen.getByTitle("The middle sector's move")).toHaveTextContent("+1.50%");
+  });
+});
+
 describe("sections beside the chart", () => {
   const under = (symbol: string, sectionId: number | null): PanelRow => ({
     ...row(symbol),

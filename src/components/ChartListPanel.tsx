@@ -26,6 +26,7 @@ import { Delta } from "@/components/Delta";
 import { ScrollRail } from "@/components/ScrollRail";
 import { WatchlistsContextMenu } from "@/components/WatchlistMenu";
 import { WatchCount } from "@/components/WatchCount";
+import { isInstrument } from "@/lib/chartable";
 import { toNumber, formatPrice } from "@/lib/format";
 import { MEDIAN_MOVE_MEANING, medianMove } from "@/lib/medianMove";
 import { type ChartListOrder, usePreferences, writePreferences } from "@/lib/preferences";
@@ -70,6 +71,11 @@ interface ChartListPanelProps {
    * the day's move, the companies leave them, as a sorted table does.
    */
   sections?: PanelSection[];
+  /**
+   * What the list's own figure, and each section's, means: said on hover.
+   * The median of its companies' moves unless the rows are something else.
+   */
+  summaryMeaning?: string;
 }
 
 /**
@@ -132,9 +138,9 @@ export function orderRows<Row extends { change_percent: string | null }>(
  * Today's move of a set of the list's companies, the whole list or one
  * section, in the column the companies' own moves stand in.
  */
-function MedianMove({ of }: { of: PanelRow[] }): React.JSX.Element {
+function MedianMove({ of, meaning }: { of: PanelRow[]; meaning: string }): React.JSX.Element {
   return (
-    <span title={MEDIAN_MOVE_MEANING} className="flex w-16 shrink-0 justify-end text-xs">
+    <span title={meaning} className="flex w-16 shrink-0 justify-end text-xs">
       <Delta value={medianMove(of.map((one) => one.change_percent))} />
     </span>
   );
@@ -158,6 +164,7 @@ export function ChartListPanel({
   className,
   onRemove,
   sections = [],
+  summaryMeaning = MEDIAN_MOVE_MEANING,
 }: ChartListPanelProps): React.JSX.Element {
   // Which list the lists were opened over: choosing another changes the
   // title, which shuts them with no effect to watch for it.
@@ -283,7 +290,7 @@ export function ChartListPanel({
             </button>
           </h2>
         )}
-        {!choosing && rows.length > 0 && <MedianMove of={rows} />}
+        {!choosing && rows.length > 0 && <MedianMove of={rows} meaning={summaryMeaning} />}
       </div>
       {choosing ? (
         <div role="region" aria-label="Your lists" className="min-h-0 overflow-auto">
@@ -342,6 +349,7 @@ export function ChartListPanel({
                         </h3>
                         <MedianMove
                           of={rows.filter((one) => one.section_id === heading.section_id)}
+                          meaning={summaryMeaning}
                         />
                       </div>
                     )}
@@ -353,6 +361,11 @@ export function ChartListPanel({
                         onChoose(row.instrument_key);
                       }}
                       onContextMenu={(event) => {
+                        // A sector's line is on no list of the reader's and can
+                        // be put on none: the browser's own menu, then.
+                        if (!isInstrument(row.instrument_key)) {
+                          return;
+                        }
                         event.preventDefault();
                         // From the keyboard (Shift+F10) there is no pointer: by the row.
                         const box = event.currentTarget.getBoundingClientRect();

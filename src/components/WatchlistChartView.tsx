@@ -40,6 +40,7 @@ import { useFittedHeight } from "@/hooks/useFittedHeight";
 import { useHeightToViewportBottom } from "@/hooks/useHeightToViewportBottom";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ChartSync } from "@/lib/chartSync";
+import { chartableLabel } from "@/lib/chartable";
 import {
   CHART_LIST_WIDTH,
   type ChartLayout,
@@ -210,6 +211,8 @@ interface WatchlistChartViewProps {
   onRemove?: (instrumentKey: string, then: () => void) => void;
   /** The list's sections, for its companies to be grouped under; absent for a list with none. */
   sections?: PanelSection[];
+  /** What the list's own figure means, where its rows are not companies. */
+  summaryMeaning?: string;
 }
 
 /**
@@ -228,6 +231,7 @@ export function WatchlistChartView({
   inStep,
   onRemove,
   sections = NO_SECTIONS,
+  summaryMeaning,
 }: WatchlistChartViewProps): React.JSX.Element {
   const { chartLayout, chartListOrder, chartListWidth } = usePreferences();
   // The list's width while its handle is dragged; kept only when let go.
@@ -274,10 +278,13 @@ export function WatchlistChartView({
   }, [asked, ordered, layout.cells]);
   const current = Math.min(active, Math.max(shown.length - 1, 0));
 
-  const chartInActive = (instrumentKey: string): void => {
+  const chartIn = (cell: number, key: string): void => {
     const keys = [...shown];
-    keys[current] = instrumentKey;
+    keys[cell] = key;
     onChoose(keys);
+  };
+  const chartInActive = (instrumentKey: string): void => {
+    chartIn(current, instrumentKey);
   };
 
   const cells =
@@ -330,10 +337,12 @@ export function WatchlistChartView({
                   // The keys reach the chart being worked on, not every one.
                   takesKeys={cells.length === 1 || at === current}
                   instrumentKey={key}
-                  // An instrument the address asks for but the list lacks (a
-                  // link from its own page) is named by its key until it is.
-                  symbol={row?.symbol ?? key.slice(key.lastIndexOf("|") + 1)}
-                  isIndex={key.includes("_INDEX|")}
+                  // What the address asks for but the list lacks (a link from
+                  // its own page, a formula) is named from its key.
+                  symbol={row?.symbol ?? chartableLabel(key)}
+                  onChart={(next) => {
+                    chartIn(at, next);
+                  }}
                   {...(layout.cells > 1 ? { sync } : {})}
                   {...(layout.cells > 1
                     ? {
@@ -390,6 +399,7 @@ export function WatchlistChartView({
           onChoose={chartInActive}
           lists={lists}
           sections={sections}
+          {...(summaryMeaning === undefined ? {} : { summaryMeaning })}
           {...(onRemove === undefined
             ? {}
             : {

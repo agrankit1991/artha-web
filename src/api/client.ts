@@ -13,6 +13,8 @@
  * formatted or sorted, and nowhere else.
  */
 
+import { chartableOf } from "@/lib/chartable";
+
 /** Response from the platform's placeholder greeting endpoint. */
 export interface Hello {
   message: string;
@@ -1027,6 +1029,36 @@ export function fetchFigures(key: string, sessions = 250): Promise<ChartSeries> 
   return request<ChartSeries>(`/api/figures?${parameters.toString()}`);
 }
 
+/** How many sessions of a sector's line the platform keeps: about six years. */
+export const MOST_SECTOR_SESSIONS = 1500;
+
+/**
+ * Fetch what a chart draws of whatever its key names: an instrument's
+ * stored figures, a sector's line, or a formula worked out over several
+ * series. One shape for all three, so a chart need not know which it has.
+ *
+ * @param key - The chart's key (`src/lib/chartable.ts`).
+ * @param sessions - How many sessions to carry; a sector's line is asked
+ *   for no more than the platform keeps, whatever span was chosen.
+ * @returns The sessions, oldest first. A formula the platform cannot read
+ *   is refused with its reason, written for the person who typed it.
+ */
+export function fetchChartSeries(key: string, sessions = 250): Promise<ChartSeries> {
+  const what = chartableOf(key);
+  if (what.kind === "sector") {
+    const parameters = new URLSearchParams({
+      sector: what.sector,
+      sessions: String(Math.min(sessions, MOST_SECTOR_SESSIONS)),
+    });
+    return request<ChartSeries>(`/api/sectors/bars?${parameters.toString()}`);
+  }
+  if (what.kind === "formula") {
+    const parameters = new URLSearchParams({ expr: what.formula, sessions: String(sessions) });
+    return request<ChartSeries>(`/api/figures/formula?${parameters.toString()}`);
+  }
+  return fetchFigures(key, sessions);
+}
+
 /** Where an instrument's price may be on one future session. */
 export interface BandPoint {
   /** How many sessions past the close. */
@@ -1639,6 +1671,17 @@ export interface SectorSummary {
   returns: TrailingReturns;
   /** The middle momentum score among its companies that have one. */
   median_momentum: string | null;
+  /**
+   * Where the sector's line closed on its latest session: its companies'
+   * moves weighted by their market value, chained from a hundred. Null for
+   * a sector with no line; absent from a platform older than the line.
+   */
+  index_close?: string | null;
+  /**
+   * That session's move of the line. Not `median_change_percent`, which
+   * counts every company once; the two can differ in sign.
+   */
+  index_change_percent?: string | null;
 }
 
 /**

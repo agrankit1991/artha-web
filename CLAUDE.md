@@ -619,7 +619,52 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   `Watchlists` neither charts it nor reads rows for it. Not built, and
   offered to the owner: a price-like line per sector, which needs the
   platform to keep an index series for each. Checked in headless Firefox on
-  production's sector names and counts with made-up moves.
+  production's sector names and counts with made-up moves. **That last was
+  built the same day**, see the next entry: the list now has a Chart view.
+- **A chart's key may be a sector's line or a formula** (2026-11-28, the
+  owner: "I also want to see the chart view" of the sectors list, and
+  "give option to do math on charts like company1/company2 etc, something
+  like tradingview"). Every chart in the workspace was named by an
+  instrument's key; `src/lib/chartable.ts` now reads a key as a company, an
+  index, a sector's line (`SECTOR|Bank`) or a formula (`=RELIANCE/TCS`),
+  prefixes the platform spells too and no instrument's key can start with.
+  **`fetchChartSeries(key, sessions)` is the one way a chart gets its
+  candles**, whichever of the three its key names (`/api/figures`,
+  `/api/sectors/bars`, `/api/figures/formula`, all answering in one shape);
+  `WorkspaceChart` uses it for the price and for every compared line. A
+  sector's line is asked for at most `MOST_SECTOR_SESSIONS` (1,500, what
+  the platform keeps), so "Max" on one is six years. **What the platform
+  keeps only for an instrument is left off the other two:** the forecast,
+  corporate actions, the reader's lists (no right-click menu on a sector's
+  row beside the charts either) and **drawings**, which the platform
+  refuses to keep against a key that is not an instrument's; a known gap,
+  not a choice. `WorkspaceChart` names what it draws through `Named`: a
+  sector leads to its page, carries a mark saying how its line is built
+  and that long spans read high (`SECTOR_LINE_MEANING`: the platform
+  weighs each company by its market value today, measured against the
+  Nifty sector indices; its notes have the figures), and a link to its
+  companies in the Chart view; a formula is shown as written with a mark
+  saying its highs and lows are approximate. **The formula box**
+  (`FormulaBox`, in the bar over each chart when `onChart` is given, which
+  the Chart view does): type `RELIANCE/TCS`, Enter, and that chart's key
+  in the address becomes the formula, so it is a link like any other; a
+  formula the platform cannot read is refused with its own words ("nothing
+  listed is called 'RELIANSE'") under the box, which stays to correct it.
+  A name with a space goes in square brackets, `[Nifty 50]`; the platform
+  decides whether a hyphen is part of a symbol. **The list of every sector
+  in the Chart view** (`Watchlists`, `src/lib/sectorCharts.ts`): a row per
+  sector that has a line, under the broad headings, its figures the line's
+  own (`index_close`, `index_change_percent` on `SectorSummary`, optional
+  since an older platform sends neither), **not the Table view's median**,
+  which counts every company once and can differ in sign; the figure on
+  the list's name and on each heading is the middle sector's
+  (`ChartListPanel`'s `summaryMeaning`). `PriceChart` draws volume only
+  where some session traded: an index, a sector's line and a formula have
+  none, and the strip of noughts drew a "0" along the foot of the price.
+  Checked in headless Firefox on the real lines the job produced from the
+  laptop's history and a real `RELIANCE/TCS`; **neither platform endpoint
+  was deployed when this was written, so nothing here has run against the
+  live platform.**
 - **The share card** (`src/lib/shareCard.ts`, rebranded 2026-09-30): the
   dark mode's surfaces and its rise and fall, Geist for words and figures,
   the name in the logo's two colours with the logo before it. A canvas

@@ -199,7 +199,10 @@ export function PriceChart({
     const showing = new Set(overlays);
     const drawn: Series[] = [priceOf(sessions, style, lines.drawn("price"))];
 
-    if (showing.has("volume")) {
+    // Only where something traded: an index, a sector's line and a formula
+    // have no volume, and a strip of noughts drew a "0" along the foot of
+    // the price and took the room of one.
+    if (showing.has("volume") && sessions.some((point) => point.volume > 0)) {
       drawn.push({
         kind: "bars",
         label: "Volume",

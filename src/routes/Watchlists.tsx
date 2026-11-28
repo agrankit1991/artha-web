@@ -30,6 +30,7 @@ import {
   deleteWatchlistSection,
   fetchKeptList,
   fetchKeptLists,
+  fetchSectors,
   fetchWatchlist,
   fetchWatchlistFolders,
   fetchWatchlists,
@@ -68,6 +69,7 @@ import { useResource } from "@/hooks/useResource";
 import { MARKS } from "@/lib/entities";
 import { formatDay, sentence, toNumber } from "@/lib/format";
 import { keptFromParams, keptParams, withoutKept } from "@/lib/keptLists";
+import { sectorRows, sectorSections } from "@/lib/sectorCharts";
 import { companyPath } from "@/lib/paths";
 import { usePreferences, writePreferences } from "@/lib/preferences";
 
@@ -121,13 +123,23 @@ export function Watchlists(): React.JSX.Element {
   // A kept list's rows for the chart's panel; its table view reads them itself.
   const loadKeptRows = useCallback(
     () =>
-      // Sectors as rows have no instruments to chart, so no rows to read for charts.
+      // The list of every sector is not instruments: read below, its own way.
       kept === null || view !== "chart" || kept.source.kind === "sectors"
         ? Promise.resolve(null)
         : fetchKeptList(kept.source.kind === "movers" ? { ...kept.source, universe } : kept.source),
     [kept, view, universe],
   );
   const keptRows = useResource(loadKeptRows);
+  // The list of every sector, charted: each sector's line as a row, under the
+  // broad headings (the owner, 2026-11-28: "I also want to see the chart view").
+  const everySector = kept !== null && kept.source.kind === "sectors";
+  const loadSectors = useCallback(
+    () => (everySector && view === "chart" ? fetchSectors() : Promise.resolve(null)),
+    [everySector, view],
+  );
+  const sectorList = useResource(loadSectors);
+  const chartedSectors = useMemo(() => sectorRows(sectorList.data ?? []), [sectorList.data]);
+  const sectorHeadings = useMemo(() => sectorSections(chartedSectors), [chartedSectors]);
   const chartOf = (instrumentKeys: string[]): void => {
     const query = new URLSearchParams(params);
     query.delete("chart");
@@ -247,10 +259,7 @@ export function Watchlists(): React.JSX.Element {
   );
   // Charting, the lists open from the list's name beside the chart, and the
   // charts take the column they stood in.
-  // The list of all sectors stays a table whichever view is chosen: a sector
-  // has no price of its own to chart.
-  const charting =
-    view === "chart" && (kept === null ? chosen !== null : kept.source.kind !== "sectors");
+  const charting = view === "chart" && (kept !== null || chosen !== null);
 
   return (
     <div className="space-y-6">
@@ -296,21 +305,31 @@ export function Watchlists(): React.JSX.Element {
               ? (chosen?.name ?? "")
               : keptTitle(kept.source, keptRows.data?.name ?? null)
           }
-          rows={(kept === null
-            ? followed === null
-              ? items
-              : (followedRows.data?.rows ?? [])
-            : (keptRows.data?.rows ?? [])
-          ).map(panelRow)}
-          // Only the reader's own list has sections; a kept one's rows are its source's.
-          sections={kept === null && followed === null ? sections : []}
+          rows={
+            everySector
+              ? chartedSectors
+              : (kept === null
+                  ? followed === null
+                    ? items
+                    : (followedRows.data?.rows ?? [])
+                  : (keptRows.data?.rows ?? [])
+                ).map(panelRow)
+          }
+          // The reader's own list has its sections and the sectors their broad
+          // headings; any other kept list's rows are its source's, flat.
+          sections={
+            everySector ? sectorHeadings : kept === null && followed === null ? sections : []
+          }
+          {...(everySector ? { summaryMeaning: SECTOR_SUMMARY_MEANING } : {})}
           asked={params.getAll("chart")}
           loading={
-            kept === null
-              ? followed === null
-                ? page.loading
-                : followedRows.loading
-              : keptRows.loading
+            everySector
+              ? sectorList.loading
+              : kept === null
+                ? followed === null
+                  ? page.loading
+                  : followedRows.loading
+                : keptRows.loading
           }
           onChoose={chartOf}
           lists={tree}
@@ -691,6 +710,10 @@ export function Watchlists(): React.JSX.Element {
     </div>
   );
 }
+
+/** What a figure beside the list of sectors is: on its name, and on each heading. */
+const SECTOR_SUMMARY_MEANING =
+  "The middle sector's move today: half of the sectors here moved more and half less. Each sector's own move is its line's, its companies counting by their market value.";
 
 /** A row of either kind of list, as the chart's panel shows it. */
 function panelRow(row: PanelRow): PanelRow {
