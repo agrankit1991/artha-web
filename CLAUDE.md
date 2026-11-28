@@ -585,8 +585,13 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   carries its figure under Today, Added, 1M and 1Y: `DataTable`'s
   `RowGroups.summary` draws a heading's figure under any column but the
   first, the label spanning the columns before the first figure. Beside the
-  charts (`ChartListPanel`): a pinned "Whole list" row under the column
-  heads and each section heading's move in the Chg% column, today's only.
+  charts (`ChartListPanel`): the list's move beside its name and each
+  section heading's move, both in the Chg% column and on its right edge,
+  today's only. The list's figure stands where "Up / Down to move, Delete
+  to remove" once did (the owner, the same day: that room is better spent on
+  the change and on a long name; a pinned "Whole list" row was built first
+  and replaced by this); those keys are now in the `?` shortcuts list under
+  "A watchlist beside its charts".
   Worked out in the browser from the rows already read, so nothing new is
   asked of the platform. Checked in headless Firefox on made-up figures, not
   on the live site.

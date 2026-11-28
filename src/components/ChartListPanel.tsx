@@ -7,7 +7,9 @@
  * keyboard -- Down or Space for the next, Up or Shift+Space for the one
  * before -- which is how a list is read on a chart: one company after
  * another without the hand leaving the keys. Keys typed into a field are
- * left alone, so searching never moves the chart.
+ * left alone, so searching never moves the chart. The keys are listed in
+ * `KeyboardShortcuts`, not here: the row beside the list's name carries the
+ * list's own move today instead.
  *
  * Given the reader's lists, the list's name opens them in the companies'
  * place, in the same column (the owner, 2026-11-08: the lists "could also
@@ -132,7 +134,7 @@ export function orderRows<Row extends { change_percent: string | null }>(
  */
 function MedianMove({ of }: { of: PanelRow[] }): React.JSX.Element {
   return (
-    <span title={MEDIAN_MOVE_MEANING} className="flex w-16 justify-end">
+    <span title={MEDIAN_MOVE_MEANING} className="flex w-16 shrink-0 justify-end text-xs">
       <Delta value={medianMove(of.map((one) => one.change_percent))} />
     </span>
   );
@@ -249,9 +251,16 @@ export function ChartListPanel({
       aria-label={`${title}, beside the chart`}
       className={cn("flex min-h-0 flex-col gap-2", className)}
     >
-      <div className="flex items-baseline justify-between gap-2 px-1">
+      {/* The name, then the list's own move today in the companies' column of
+          moves, its right edge theirs (the list's border and their padding).
+          The keys once said here ("Up / Down to move, Delete to remove") are
+          in the shortcuts list on "?" (the owner, 2026-11-28: the room is
+          better spent on the change and on a long name). */}
+      <div className="flex items-baseline justify-between gap-2 pr-[calc(1rem+1px)] pl-1">
         {lists === undefined ? (
-          <h2 className="truncate text-sm font-semibold">{title}</h2>
+          <h2 title={title} className="min-w-0 truncate text-sm font-semibold">
+            {title}
+          </h2>
         ) : (
           <h2 className="min-w-0 text-sm font-semibold">
             <button
@@ -259,7 +268,8 @@ export function ChartListPanel({
               // The visible name first, so a reader saying what they see finds it.
               aria-label={`${title}, choose another list`}
               aria-expanded={choosing}
-              title="Choose another list"
+              // The whole name too: a narrow column cuts a long one.
+              title={`${title}: choose another list`}
               onClick={() => {
                 setOpenedOver(choosing ? null : title);
               }}
@@ -273,11 +283,7 @@ export function ChartListPanel({
             </button>
           </h2>
         )}
-        {!choosing && (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {onRemove === undefined ? "Up / Down to move" : "Up / Down to move, Delete to remove"}
-          </span>
-        )}
+        {!choosing && rows.length > 0 && <MedianMove of={rows} />}
       </div>
       {choosing ? (
         <div role="region" aria-label="Your lists" className="min-h-0 overflow-auto">
@@ -309,12 +315,6 @@ export function ChartListPanel({
               <OrderMark aria-hidden="true" className="h-3 w-3" />
             </button>
           </div>
-          {/* The list's own move, pinned above its companies and in their
-              column of moves (the owner, 2026-11-28: "even in chart view"). */}
-          <p className="flex items-center gap-2 border-b py-1 pr-4 pl-3 text-xs">
-            <span className="flex-1 truncate text-muted-foreground">Whole list</span>
-            <MedianMove of={rows} />
-          </p>
           <div className="relative flex min-h-0 flex-col">
             <ul
               ref={setScroller}

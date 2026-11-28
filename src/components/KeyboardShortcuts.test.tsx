@@ -61,6 +61,10 @@ describe("KeyboardShortcuts", () => {
     );
     // And the drawing tools', held together.
     const dialog = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
+    // Moving through a watchlist beside its charts, said here and not over the list.
+    expect(dialog).toHaveTextContent("A watchlist beside its charts");
+    expect(dialog).toHaveTextContent("DownChart the next company, or Space");
+    expect(dialog).toHaveTextContent("DeleteTake the charted company off a list of your own");
     expect(dialog).toHaveTextContent("Drawing on a chart");
     expect(dialog).toHaveTextContent("Alt+HHorizontal line, at the pointer");
     expect(dialog).toHaveTextContent("Alt+Shift+RRectangle");

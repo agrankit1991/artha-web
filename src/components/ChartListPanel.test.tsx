@@ -127,7 +127,8 @@ describe("ChartListPanel", () => {
     expect(opener).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("region", { name: "Your lists" })).toBeVisible();
     expect(screen.queryByRole("list", { name: "Swing" })).toBeNull();
-    expect(screen.queryByText("Up / Down to move")).toBeNull();
+    // The list's own move goes with its companies: the lists have the column.
+    expect(screen.queryByText("+1.50%")).toBeNull();
     fireEvent.keyDown(window, { key: "ArrowDown" });
     expect(onChoose).not.toHaveBeenCalled();
 
@@ -216,7 +217,8 @@ describe("ChartListPanel, removing and keeping the chosen row in view", () => {
     await waitFor(() => {
       expect(onRemove).toHaveBeenCalledTimes(2);
     });
-    expect(screen.getByText("Up / Down to move, Delete to remove")).toBeInTheDocument();
+    // The keys are in the shortcuts list, not over the companies.
+    expect(screen.queryByText(/to move/)).toBeNull();
   });
 
   it("leaves Delete to a chosen drawing, whichever listener runs first", async () => {
@@ -239,7 +241,7 @@ describe("ChartListPanel, removing and keeping the chosen row in view", () => {
     fireEvent.keyDown(window, { key: "Delete" });
     await new Promise((resolve) => setTimeout(resolve, 5));
 
-    expect(screen.getByText("Up / Down to move")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /BBB/ })).toHaveAttribute("aria-current", "true");
   });
 
   it("scrolls the chosen row into view by the least it can", () => {
@@ -297,7 +299,7 @@ describe("sections beside the chart", () => {
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
   });
 
-  it("says the whole list's move and each section's, the middle company's of each", async () => {
+  it("says the list's move beside its name and each section's on its heading, the middle company's of each", async () => {
     window.localStorage.clear();
     forgetForTests();
     const moved = (symbol: string, sectionId: number | null, move: string | null): PanelRow => ({
@@ -322,8 +324,9 @@ describe("sections beside the chart", () => {
     );
 
     // -3, 1, 2 and 4, the company with no move left out.
-    const whole = screen.getByText("Whole list").parentElement;
-    expect(whole).toHaveTextContent("+1.50%");
+    // Beside the list's name, where the keys' hint once stood.
+    const named = screen.getByRole("heading", { level: 2, name: "Defence" }).parentElement;
+    expect(named).toHaveTextContent("Defence+1.50%");
     expect(screen.getByRole("heading", { name: "PSUs" }).parentElement).toHaveTextContent("-3.00%");
     expect(screen.getByRole("heading", { name: "Naval" }).parentElement).toHaveTextContent(
       "+3.00%",
@@ -332,6 +335,6 @@ describe("sections beside the chart", () => {
     // Ordered by the move the sections go; the list's own figure stays.
     await userEvent.click(screen.getByRole("button", { name: "Order by today's move: as kept" }));
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
-    expect(screen.getByText("Whole list").parentElement).toHaveTextContent("+1.50%");
+    expect(named).toHaveTextContent("Defence+1.50%");
   });
 });

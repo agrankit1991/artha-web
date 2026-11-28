@@ -102,6 +102,17 @@ export function KeyboardShortcuts(): React.JSX.Element {
           <Jump key={one.key} letter={one.key} label={one.label} />
         ))}
       </dl>
+      {/* Once a line over the list itself; here since 2026-11-28, when that
+          line's room went to the list's own move. */}
+      <h3 className="mt-4 mb-2 text-sm font-semibold">A watchlist beside its charts</h3>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        <Keys keys={["Down"]} />
+        <dd>Chart the next company, or Space</dd>
+        <Keys keys={["Up"]} />
+        <dd>Chart the one before, or Shift + Space</dd>
+        <Keys keys={["Delete"]} />
+        <dd>Take the charted company off a list of your own</dd>
+      </dl>
       <h3 className="mt-4 mb-2 text-sm font-semibold">Drawing on a chart</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
         {TOOL_KEYS.map((one) => (
