@@ -121,7 +121,8 @@ export function Watchlists(): React.JSX.Element {
   // A kept list's rows for the chart's panel; its table view reads them itself.
   const loadKeptRows = useCallback(
     () =>
-      kept === null || view !== "chart"
+      // Sectors as rows have no instruments to chart, so no rows to read for charts.
+      kept === null || view !== "chart" || kept.source.kind === "sectors"
         ? Promise.resolve(null)
         : fetchKeptList(kept.source.kind === "movers" ? { ...kept.source, universe } : kept.source),
     [kept, view, universe],
@@ -246,7 +247,10 @@ export function Watchlists(): React.JSX.Element {
   );
   // Charting, the lists open from the list's name beside the chart, and the
   // charts take the column they stood in.
-  const charting = view === "chart" && (kept !== null || chosen !== null);
+  // The list of all sectors stays a table whichever view is chosen: a sector
+  // has no price of its own to chart.
+  const charting =
+    view === "chart" && (kept === null ? chosen !== null : kept.source.kind !== "sectors");
 
   return (
     <div className="space-y-6">

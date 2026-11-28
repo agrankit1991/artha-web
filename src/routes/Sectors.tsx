@@ -6,33 +6,30 @@
  * member's return over each window. Equal-weighted throughout -- every
  * company counting once -- which is the reading that matches the breadth
  * counts and differs from any capitalisation-weighted sector index. Each
- * name leads to the sector's own page.
+ * name leads to the sector's own page. The table itself is `SectorTable`,
+ * which the watchlist page's "All sectors" list draws too.
  */
 
 import { useCallback, useMemo } from "react";
 
 import type { SectorSummary } from "@/api/client";
 import { fetchSectorRotation, fetchSectors } from "@/api/client";
-import { AdvanceDeclineBar } from "@/components/AdvanceDeclineBar";
 import { CardsLoading } from "@/components/CardsLoading";
-import { type Column, DataTable } from "@/components/DataTable";
 import { Empty } from "@/components/Empty";
 import { Failed } from "@/components/Failed";
 import { Hint } from "@/components/Hint";
-import { HeatCell } from "@/components/HeatCell";
 import { PageHeader } from "@/components/PageHeader";
 import { PopulationCard } from "@/components/PopulationCard";
 import { RotationChart } from "@/components/RotationChart";
 import { RotationReplay } from "@/components/RotationReplay";
+import { Companies, MEDIAN_RETURNS_MEANING, SectorTable, Split } from "@/components/SectorTable";
 import { MomentumChip } from "@/components/Standing";
 import { ViewModeToggle, useViewMode } from "@/components/ViewModeToggle";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useHeatPalette } from "@/hooks/useHeatPalette";
-import { HEAT_REACH, type HeatPalette } from "@/lib/heatColour";
 import { useResource } from "@/hooks/useResource";
 import { useSearchParam } from "@/hooks/useSearchParam";
-import { ABSENT, formatCount, formatDay, toNumber } from "@/lib/format";
+import { formatDay, toNumber } from "@/lib/format";
 import { populationPath } from "@/lib/paths";
 import type { RotationPoint } from "@/lib/rotation";
 
@@ -100,47 +97,6 @@ export function Sectors(): React.JSX.Element {
     [sectors.data],
   );
 
-  const palette = useHeatPalette();
-  const heat = useMemo(() => heatColumns(palette), [palette]);
-  const columns = useMemo<Column<SectorSummary>[]>(
-    () => [
-      {
-        id: "sector",
-        header: "Sector",
-        accessorFn: (row) => row.sector,
-        cell: ({ row }) => <span className="font-medium">{row.original.sector}</span>,
-      },
-      {
-        id: "companies",
-        header: "Companies",
-        accessorFn: (row) => row.companies,
-        cell: ({ row }) => <Companies sector={row.original} />,
-        meta: { align: "right" },
-      },
-      {
-        id: "split",
-        header: "Up / down today",
-        accessorFn: (row) => share(row),
-        cell: ({ row }) => <Split sector={row.original} />,
-      },
-      heat("median_change", "Median change", (row) => row.median_change_percent, HEAT_REACH.day),
-      {
-        id: "momentum",
-        header: "Momentum",
-        accessorFn: (row) => toNumber(row.median_momentum) ?? Number.NEGATIVE_INFINITY,
-        cell: ({ row }) => <MomentumChip score={toNumber(row.original.median_momentum)} />,
-        meta: { align: "right" },
-      },
-      heat("one_week", "1W", (row) => row.returns.one_week, HEAT_REACH.one_week),
-      heat("one_month", "1M", (row) => row.returns.one_month, HEAT_REACH.one_month),
-      heat("three_months", "3M", (row) => row.returns.three_months, HEAT_REACH.three_months),
-      heat("six_months", "6M", (row) => row.returns.six_months, HEAT_REACH.six_months),
-      heat("one_year", "1Y", (row) => row.returns.one_year, HEAT_REACH.one_year),
-      heat("year_to_date", "YTD", (row) => row.returns.year_to_date, HEAT_REACH.year_to_date),
-    ],
-    [heat],
-  );
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -206,97 +162,18 @@ export function Sectors(): React.JSX.Element {
                 {String(shown.length)} of {String(sectors.data.length)}
               </span>
             )}
-            <Hint
-              term="median returns"
-              text="Returns are the median company's, not a weighted index's: a sector whose largest company rose while forty small ones fell reads as falling here. Where a sector reads '90 of 92', two of its companies have no figures yet, and every figure is over the ninety."
-            />
+            <Hint term="median returns" text={MEDIAN_RETURNS_MEANING} />
             <ViewModeToggle mode={mode} onChange={setMode} modes={LAYOUTS} className="ml-auto" />
           </div>
           {mode === "cards" ? (
             <SectorCards sectors={sectors.data === null ? null : shown} />
           ) : (
-            <DataTable
-              columns={columns}
-              rows={shown}
-              loading={sectors.loading}
-              empty="No sector matches"
-              placeholderRows={12}
-              label="Sectors"
-              full
-              linkTo={(row) => populationPath("sector", row.sector)}
-            />
+            <SectorTable sectors={shown} loading={sectors.loading} />
           )}
         </>
       )}
     </div>
   );
-}
-
-/** The share of measured companies that rose today, for sorting; none is worst. */
-function share(sector: SectorSummary): number {
-  const counted = sector.advancing + sector.declining + sector.unchanged;
-  return counted === 0 ? Number.NEGATIVE_INFINITY : sector.advancing / counted;
-}
-
-/**
- * How many companies a sector has, and how many of them its figures rest
- * on when that is fewer: printed, because a caveat kept in a `title` is
- * one a keyboard or a phone never reaches.
- */
-function Companies({ sector }: { sector: SectorSummary }): React.JSX.Element {
-  if (sector.measured === sector.companies) {
-    return <>{formatCount(sector.companies)}</>;
-  }
-  return (
-    <span title={`${String(sector.measured)} with figures`}>
-      <span className="text-muted-foreground">{formatCount(sector.measured)} of </span>
-      {formatCount(sector.companies)}
-    </span>
-  );
-}
-
-/** Risers and fallers as one bar, with the counts beside it. */
-function Split({ sector }: { sector: SectorSummary }): React.JSX.Element {
-  if (sector.advancing + sector.declining + sector.unchanged === 0) {
-    return <span className="text-muted-foreground">{ABSENT}</span>;
-  }
-  return (
-    <div className="flex items-center gap-2">
-      <span className="w-6 text-right text-xs tabular text-gain">{sector.advancing}</span>
-      <AdvanceDeclineBar
-        advancing={sector.advancing}
-        declining={sector.declining}
-        unchanged={sector.unchanged}
-        className="h-2 w-24"
-      />
-      <span className="w-6 text-xs tabular text-loss">{sector.declining}</span>
-    </div>
-  );
-}
-
-/**
- * A column of one period's move, each cell on the colour of its move so a
- * row reads across as a strip of weeks, months and years.
- *
- * @param palette - The heat colours, read once for the table.
- * @returns A builder of such columns, taking the id, header, figure and
- *   the period's reach.
- */
-function heatColumns(
-  palette: HeatPalette | null,
-): (
-  id: string,
-  header: string,
-  of: (row: SectorSummary) => string | null,
-  reach: number,
-) => Column<SectorSummary> {
-  return (id, header, of, reach) => ({
-    id,
-    header,
-    accessorFn: (row) => toNumber(of(row)) ?? Number.NEGATIVE_INFINITY,
-    cell: ({ row }) => <HeatCell value={of(row.original)} reach={reach} palette={palette} />,
-    meta: { align: "right" },
-  });
 }
 
 /** A sector has no category to group by, so the page offers a list or cards. */

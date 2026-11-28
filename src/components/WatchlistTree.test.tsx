@@ -110,6 +110,36 @@ describe("WatchlistTree", () => {
     expect(screen.getByRole("button", { name: "M147 momentum" })).toBeVisible();
   });
 
+  it("leads the sectors with one list of them all, kept above the find box and what it narrows", async () => {
+    const handlers = draw();
+    await userEvent.click(screen.getByRole("button", { name: /Sectors/ }));
+
+    // Counted by the sectors it lists; the group's own count is still theirs.
+    const all = screen.getByRole("button", { name: /All sectors/ });
+    expect(all).toHaveTextContent("All sectors14");
+    expect(screen.getByRole("button", { name: /^Sectors/ })).toHaveTextContent("Sectors14");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Find in Sectors" }), "sector 13");
+    expect(screen.getByRole("button", { name: /All sectors/ })).toBeVisible();
+
+    await userEvent.click(all);
+    expect(handlers.onChooseKept).toHaveBeenCalledWith({ kind: "sectors", key: "all" });
+    // The other groups have no such list.
+    await userEvent.click(screen.getByRole("button", { name: /Movers/ }));
+    expect(screen.getAllByRole("button", { name: /^All / })).toHaveLength(1);
+  });
+
+  it("opens the sectors on their list, and on a sector opened from it, marking both", () => {
+    draw({ chosenList: null, chosenKept: { source: { kind: "sectors", key: "all" }, from: null } });
+    expect(screen.getByRole("button", { name: /^Sectors/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /All sectors/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
   it("narrows a long group by typing", async () => {
     draw();
     await userEvent.click(screen.getByRole("button", { name: /Sectors/ }));

@@ -1,7 +1,7 @@
 /**
  * A list the platform keeps, as the watchlist page shows it: an index's or a
- * sector's companies, the indices of a category, a mover ranking, a
- * strategy's picks today.
+ * sector's companies, the indices of a category, every sector as a row, a
+ * mover ranking, a strategy's picks today.
  *
  * Read live, so it is always today's; read-only, because the platform keeps
  * it -- saving a copy (`ListActions`) gives the reader one to annotate. Each
@@ -15,20 +15,22 @@ import { ArrowLeft, FolderOpen } from "lucide-react";
 import { useCallback, useMemo } from "react";
 
 import type { KeptListPage, KeptSource, ListedInstrument, MoverListName } from "@/api/client";
-import { fetchKeptList } from "@/api/client";
+import { fetchKeptList, fetchSectors } from "@/api/client";
 import { type Column, DataTable } from "@/components/DataTable";
 import { Delta } from "@/components/Delta";
 import { Failed } from "@/components/Failed";
+import { Hint } from "@/components/Hint";
 import { ListActions } from "@/components/ListActions";
 import { MOVER_LISTS } from "@/components/MoverPanel";
 import { MoverUniverseSwitch } from "@/components/MoverUniverseSwitch";
+import { MEDIAN_RETURNS_MEANING, SectorTable } from "@/components/SectorTable";
 import { nameColumn, symbolColumn } from "@/components/identityColumns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { type Resource, useResource } from "@/hooks/useResource";
 import { formatCount, formatDay, formatPrice, formatVolume, toNumber } from "@/lib/format";
 import { categoryLabel } from "@/lib/indices";
-import type { KeptChoice } from "@/lib/keptLists";
+import { ALL_SECTORS, type KeptChoice } from "@/lib/keptLists";
 import { companyPath, populationPath } from "@/lib/paths";
 import { usePreferences, writePreferences } from "@/lib/preferences";
 
@@ -50,6 +52,9 @@ export function keptTitle(source: KeptSource, name: string | null): string {
   if (source.kind === "indices") {
     return `${categoryLabel(source.key)} indices`;
   }
+  if (source.kind === "sectors") {
+    return "All sectors";
+  }
   if (source.kind === "screen") {
     return "Screener matches";
   }
@@ -62,6 +67,8 @@ const DESCRIPTIONS: Record<KeptSource["kind"], string> = {
   index: "Its companies today, by symbol.",
   sector: "Its companies, by symbol.",
   indices: "Open one to see the companies it holds.",
+  sectors:
+    "Every sector as a row under broad headings, each figure its companies' median. A sector has no price of its own, so this list has no charts: open a sector's companies to chart them.",
   movers:
     "The whole market's top twenty-five on the latest session. The Movers page ranks within any index or sector.",
   strategy: "Its picks on its latest backtest, by rank: Held is what it holds today.",
@@ -82,7 +89,59 @@ interface KeptListViewProps {
  * @param props - Which list, and the ways in and back out.
  * @returns The list's title, controls and table.
  */
-export function KeptListView({ choice, onOpen, onBack }: KeptListViewProps): React.JSX.Element {
+export function KeptListView(props: KeptListViewProps): React.JSX.Element {
+  // Sectors as rows are not instruments: read and drawn their own way.
+  return props.choice.source.kind === "sectors" ? (
+    <AllSectors onOpen={props.onOpen} />
+  ) : (
+    <KeptInstruments {...props} />
+  );
+}
+
+/**
+ * Every sector as a row, under broad headings (the owner, 2026-11-28): the
+ * Sectors page's table, read from the same source, with each sector's count
+ * of companies as the way into them here.
+ */
+function AllSectors({ onOpen }: Pick<KeptListViewProps, "onOpen">): React.JSX.Element {
+  const load = useCallback(() => fetchSectors(), []);
+  const sectors = useResource(load);
+  const rows = useMemo(() => sectors.data ?? [], [sectors.data]);
+  const asOf = rows.find((one) => one.as_of !== null)?.as_of ?? null;
+  const open = useCallback(
+    (sector: string) => {
+      onOpen({ kind: "sector", key: sector }, ALL_SECTORS);
+    },
+    [onOpen],
+  );
+  return (
+    <div className="space-y-3">
+      <div className="min-w-0 space-y-1">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          {keptTitle(ALL_SECTORS, null)}
+          <Hint term="median returns" text={MEDIAN_RETURNS_MEANING} className="font-normal" />
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          {DESCRIPTIONS.sectors}
+          {asOf !== null && <> Figures as of {formatDay(asOf)}.</>}
+        </p>
+      </div>
+      {sectors.error !== null ? (
+        <Failed message={sectors.error} />
+      ) : (
+        <SectorTable
+          sectors={rows}
+          loading={sectors.loading && sectors.data === null}
+          grouped
+          onOpen={open}
+        />
+      )}
+    </div>
+  );
+}
+
+/** A kept list whose rows are instruments: companies, or the indices of a category. */
+function KeptInstruments({ choice, onOpen, onBack }: KeptListViewProps): React.JSX.Element {
   const { source, from } = choice;
   const { movers: universe } = usePreferences();
   const load = useCallback(

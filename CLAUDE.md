@@ -596,6 +596,30 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   asked of the platform. Checked in headless Firefox on made-up figures;
   the owner approved that render and it was deployed the same day, but
   nobody has reported seeing it on the live site.
+- **Every sector on one list, in Watchlists** (2026-11-28, the owner: "one
+  list which lists all 153 sectors (excluding their constituents)", then
+  "maybe we could have sections for that list"). The Sectors group of
+  `WatchlistTree` leads with "All sectors", above its find box and never
+  narrowed away (`KeptGroup`'s `lead`). It is a kept list of a kind of its
+  own, `sectors` (`ALL_SECTORS` in `src/lib/keptLists.ts`,
+  `?kept=sectors&key=all`), beside `indices`: **the page's own kind**, read
+  from `/api/sectors` and never asked of `/api/kept-lists/rows` or saved as a
+  list's source, since its rows are not instruments. `KeptListView` draws it
+  (`AllSectors`) with **`SectorTable`, the one table of sectors**, moved out
+  of the Sectors page, which draws it flat as before. Here it is `grouped`:
+  the sectors under sixteen broad headings (`src/lib/sectorGroups.ts`,
+  judgement written by hand; a tag nobody placed, the provider's catch-alls
+  and any it adds later, falls under "Other"), each heading saying how many
+  companies it holds and, under every column of moves, its sectors' middle
+  figure (`medianMove` of the rows, a median of medians, said so on hover).
+  The count of companies is the button into a sector's companies with "All
+  sectors" as the way back (`from=sectors:all`), as an index opens from its
+  category; from there the Chart view works. **The list itself stays a
+  table whichever view is chosen:** a sector has no price to chart, so
+  `Watchlists` neither charts it nor reads rows for it. Not built, and
+  offered to the owner: a price-like line per sector, which needs the
+  platform to keep an index series for each. Checked in headless Firefox on
+  production's sector names and counts with made-up moves.
 - **The share card** (`src/lib/shareCard.ts`, rebranded 2026-09-30): the
   dark mode's surfaces and its rise and fall, Geist for words and figures,
   the name in the logo's two colours with the logo before it. A canvas

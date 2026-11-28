@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { KeptListView, keptTitle } from "./KeptListView";
 import type { KeptListPage, ListedInstrument } from "@/api/client";
-import type { KeptChoice } from "@/lib/keptLists";
-import { renderPage, stubPlatform } from "@/test/support";
+import { ALL_SECTORS, type KeptChoice } from "@/lib/keptLists";
+import { renderPage, sectorSummary, stubPlatform } from "@/test/support";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -50,6 +50,44 @@ function show(choice: KeptChoice): {
   renderPage(<KeptListView choice={choice} {...handlers} />);
   return handlers;
 }
+
+describe("KeptListView, every sector as a row", () => {
+  it("lists the sectors under broad headings, read from the Sectors page's own source", async () => {
+    const fetched = stubPlatform({
+      "/api/sectors": {
+        body: [
+          sectorSummary({ sector: "Bank", companies: 41, measured: 41, as_of: "2026-11-27" }),
+          sectorSummary({ sector: "Sugar", companies: 16, measured: 16, as_of: "2026-11-27" }),
+        ],
+      },
+    });
+    const { onOpen } = show({ source: ALL_SECTORS, from: null });
+
+    expect(await screen.findByRole("heading", { name: /All sectors/ })).toBeVisible();
+    expect(await screen.findByRole("rowheader", { name: "Financials" })).toBeVisible();
+    expect(screen.getByRole("rowheader", { name: "Food, drink and farming" })).toBeVisible();
+    expect(screen.getByText(/this list has no charts.*Figures as of 27 Nov 2026\./)).toBeVisible();
+    // Not instruments: nothing is asked of the kept lists' rows, and there is no list to save.
+    expect(fetched.mock.calls.map((call) => call[0])).toEqual(["/api/sectors"]);
+    expect(screen.queryByRole("button", { name: /Save list/ })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Open Sugar's 16 companies" }));
+    expect(onOpen).toHaveBeenCalledWith({ kind: "sector", key: "Sugar" }, ALL_SECTORS);
+  });
+
+  it("says why when the sectors cannot be read, and gives no date before any are", async () => {
+    stubPlatform({ "/api/sectors": { status: 500, body: { detail: "The sectors are away" } } });
+    show({ source: ALL_SECTORS, from: null });
+
+    expect(await screen.findByText(/The sectors are away/)).toBeVisible();
+    expect(screen.queryByText(/Figures as of/)).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("is what a sector opened from it goes back to", () => {
+    expect(keptTitle(ALL_SECTORS, null)).toBe("All sectors");
+  });
+});
 
 describe("KeptListView", () => {
   it("shows an index's companies under its name, with their figures and the save menu", async () => {

@@ -4,14 +4,21 @@
  * A kept list is named by its kind and key -- `?kept=index&key=NSE_INDEX|Nifty
  * 50` -- so it is a link and Back returns to it, as one of the reader's own
  * lists is with `?list=`. A list opened from another (an index from its
- * category) also carries where it came from, `from=indices:SECTORAL`, for the
- * way back. Read and written here only, so the tree, the list and the way in
+ * category, a sector from the list of all sectors) also carries where it came
+ * from, `from=indices:SECTORAL` or `from=sectors:all`, for the way back. Read and written here only, so the tree, the list and the way in
  * from a row cannot disagree about the spelling.
  */
 
 import type { KeptKind, KeptSource } from "@/api/client";
 
-const KINDS: readonly KeptKind[] = ["index", "sector", "indices", "movers", "strategy"];
+const KINDS: readonly KeptKind[] = ["index", "sector", "indices", "sectors", "movers", "strategy"];
+
+/**
+ * The list of every sector, a row each (the owner, 2026-11-28: "one list
+ * which lists all 153 sectors (excluding their constituents)"). One list, so
+ * one key; a sector opened from it carries this as where it came from.
+ */
+export const ALL_SECTORS: KeptSource = { kind: "sectors", key: "all" };
 
 /** A kept list, and the one it was opened from. */
 export interface KeptChoice {

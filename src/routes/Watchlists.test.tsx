@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Watchlists } from "./Watchlists";
 import {
   renderPage,
+  sectorSummary,
   stubPlatform,
   watchedInstrument,
   watchlistPage,
@@ -538,6 +539,58 @@ describe("Watchlists, folders and kept lists", () => {
     await userEvent.click(screen.getByRole("button", { name: /IT - Software/ }));
 
     expect(await screen.findByRole("heading", { name: "IT - Software" })).toBeVisible();
+  });
+});
+
+describe("Watchlists, every sector on one list", () => {
+  function stubSectors(): ReturnType<typeof stubPlatform> {
+    return stubPlatform({
+      "/api/sectors": { body: [sectorSummary({ sector: "Sugar", companies: 16, measured: 16 })] },
+      "/api/kept-lists/rows": {
+        body: { kind: "sector", key: "Sugar", name: "Sugar", rows: [] },
+      },
+      "/api/kept-lists": {
+        body: {
+          indices: [],
+          sectors: [{ kind: "sector", key: "Sugar", name: "Sugar", count: 16 }],
+          movers: [],
+          strategies: [],
+        },
+      },
+      "/api/watchlists": { body: [] },
+    });
+  }
+
+  it("stays a table when the charts are asked for, a sector having no price to chart", async () => {
+    const fetched = stubSectors();
+    renderPage(<Watchlists />, { at: "/watchlists?kept=sectors&key=all&view=chart" });
+
+    expect(await screen.findByRole("rowheader", { name: "Food, drink and farming" })).toBeVisible();
+    expect(screen.getByRole("table", { name: "Sectors" })).toBeVisible();
+    // No list beside a chart, and no rows asked for one.
+    expect(screen.queryByRole("region", { name: /beside the chart/ })).toBeNull();
+    expect(fetched.mock.calls.some((call) => call[0].startsWith("/api/kept-lists/rows"))).toBe(
+      false,
+    );
+    // The tree opens on it.
+    expect(screen.getByRole("button", { name: /All sectors/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("opens a sector into its companies and goes back to the list of them all", async () => {
+    stubSectors();
+    renderPage(<Watchlists />, { at: "/watchlists?kept=sectors&key=all&view=table" });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Open Sugar's 16 companies" }));
+    expect(await screen.findByRole("heading", { name: "Sugar" })).toBeVisible();
+
+    const back = screen
+      .getAllByRole("button", { name: /All sectors/ })
+      .find((one) => one.closest("nav") === null);
+    await userEvent.click(back as HTMLElement);
+    expect(await screen.findByRole("rowheader", { name: "Food, drink and farming" })).toBeVisible();
   });
 });
 

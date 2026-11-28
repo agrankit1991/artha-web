@@ -2036,7 +2036,19 @@ export function moveWatchlist(
  * What kind of list the platform keeps: an index's companies, a sector's,
  * the indices of one category, a mover ranking, a strategy's picks today.
  */
-export type KeptKind = "index" | "sector" | "indices" | "movers" | "strategy" | "screen";
+export type KeptKind =
+  | "index"
+  | "sector"
+  | "indices"
+  /**
+   * Every sector as a row, not as companies. The page's own: read from
+   * `/api/sectors` (`fetchSectors`), never asked of `/api/kept-lists/rows`
+   * and never saved as a list's source, since its rows are not instruments.
+   */
+  | "sectors"
+  | "movers"
+  | "strategy"
+  | "screen";
 
 /** One kept list, as the watchlist page's tree names it. */
 export interface KeptListSummary {

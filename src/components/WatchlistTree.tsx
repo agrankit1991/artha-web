@@ -5,7 +5,8 @@
  * Levels as the owner chose (2026-11-07, WATCHLIST-PLAN.md section 2): a
  * folder holds lists, one level deep; the kept lists are grouped as Indices
  * (by category), Sectors, Movers and Strategies; and an index is opened into
- * its companies from its list rather than nested here. A group starts
+ * its companies from its list rather than nested here. The Sectors group
+ * leads with "All sectors", one list with a row per sector. A group starts
  * closed unless it holds what is shown, so the hundred and fifty sectors do
  * not push the reader's own lists off the screen; the two long groups can be
  * narrowed by typing.
@@ -27,7 +28,7 @@ import { Input } from "@/components/ui/input";
 import { MARKS } from "@/lib/entities";
 import { formatCount } from "@/lib/format";
 import { categoryLabel } from "@/lib/indices";
-import { sameKept } from "@/lib/keptLists";
+import { ALL_SECTORS, sameKept } from "@/lib/keptLists";
 import { cn } from "@/lib/utils";
 
 /** How many entries a group shows before it offers to be narrowed by typing. */
@@ -79,6 +80,8 @@ export function WatchlistTree({
     title: string;
     entries: KeptListSummary[];
     name: (entry: KeptListSummary) => string;
+    /** A list of the whole group, kept above its entries and its find box. */
+    lead?: KeptListSummary;
   }[] =
     kept === null
       ? []
@@ -94,6 +97,9 @@ export function WatchlistTree({
             title: "Sectors",
             entries: kept.sectors,
             name: (one) => keptTitle(one, one.name),
+            // Every sector as a row of one list, where the entries are each
+            // sector's companies (the owner, 2026-11-28).
+            lead: { ...ALL_SECTORS, name: null, count: kept.sectors.length },
           },
           {
             id: "movers",
@@ -217,13 +223,15 @@ export function WatchlistTree({
       </div>
 
       {groups.map((group) => {
-        const holdsChosen = group.entries.some(active);
+        const lead = group.lead ?? null;
+        const holdsChosen = group.entries.some(active) || (lead !== null && active(lead));
         const isOpen = open[group.id] ?? holdsChosen;
         return (
           <KeptGroup
             key={group.id}
             title={group.title}
             entries={group.entries}
+            lead={lead}
             name={group.name}
             open={isOpen}
             onToggle={() => {
@@ -280,6 +288,7 @@ function ListButton({
 function KeptGroup({
   title,
   entries,
+  lead,
   name,
   open,
   onToggle,
@@ -288,6 +297,8 @@ function KeptGroup({
 }: {
   title: string;
   entries: KeptListSummary[];
+  /** A list of the whole group, drawn first and never narrowed away; null for none. */
+  lead: KeptListSummary | null;
   name: (entry: KeptListSummary) => string;
   open: boolean;
   onToggle: () => void;
@@ -319,6 +330,9 @@ function KeptGroup({
       </button>
       {open && (
         <div className="space-y-1 pl-2">
+          {lead !== null && (
+            <KeptEntry entry={lead} name={name(lead)} active={active(lead)} onChoose={onChoose} />
+          )}
           {entries.length > NARROW_ABOVE && (
             <Input
               type="search"
@@ -333,25 +347,13 @@ function KeptGroup({
           )}
           <div className="max-h-72 space-y-0.5 overflow-auto">
             {shown.map((entry) => (
-              <button
+              <KeptEntry
                 key={`${entry.kind}:${entry.key}`}
-                type="button"
-                aria-current={active(entry) ? "page" : undefined}
-                onClick={() => {
-                  onChoose({ kind: entry.kind, key: entry.key });
-                }}
-                className={cn(
-                  "flex w-full items-center justify-between rounded-md px-3 py-1.5 text-left text-sm hover:bg-accent",
-                  active(entry) && "bg-accent font-medium",
-                )}
-              >
-                <span className="truncate">{name(entry)}</span>
-                {entry.count !== null && (
-                  <span className="ml-2 shrink-0 text-xs tabular text-muted-foreground">
-                    {formatCount(entry.count)}
-                  </span>
-                )}
-              </button>
+                entry={entry}
+                name={name(entry)}
+                active={active(entry)}
+                onChoose={onChoose}
+              />
             ))}
             {shown.length === 0 && (
               <p className="px-3 py-1 text-xs text-muted-foreground">Nothing called that.</p>
@@ -360,5 +362,39 @@ function KeptGroup({
         </div>
       )}
     </div>
+  );
+}
+
+/** One kept list, as a row of its group: its name, and how many it holds where known. */
+function KeptEntry({
+  entry,
+  name,
+  active,
+  onChoose,
+}: {
+  entry: KeptListSummary;
+  name: string;
+  active: boolean;
+  onChoose: (source: KeptSource) => void;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      aria-current={active ? "page" : undefined}
+      onClick={() => {
+        onChoose({ kind: entry.kind, key: entry.key });
+      }}
+      className={cn(
+        "flex w-full items-center justify-between rounded-md px-3 py-1.5 text-left text-sm hover:bg-accent",
+        active && "bg-accent font-medium",
+      )}
+    >
+      <span className="truncate">{name}</span>
+      {entry.count !== null && (
+        <span className="ml-2 shrink-0 text-xs tabular text-muted-foreground">
+          {formatCount(entry.count)}
+        </span>
+      )}
+    </button>
   );
 }
