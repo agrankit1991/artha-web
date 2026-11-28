@@ -574,6 +574,22 @@ fallback)`** (`src/hooks/useSearchParam.ts`): a value at its default is
   table), sorting nearest first. The list and the table share one
   shrinkable column on a phone: an implicit grid column is as wide as the
   widest table, and the page scrolled sideways.
+  **A list and each of its sections say how they moved** (2026-11-28, the
+  owner: "change % for list and for each section within the list", "even in
+  chart view"). Neither has a price of its own, so the figure is the
+  **median of its companies' moves** (`medianMove` in `src/lib/medianMove.ts`,
+  worded once as `MEDIAN_MOVE_MEANING`), the platform's choice for a sector;
+  the owner was told an average is the alternative and has not chosen
+  between them. Beside the list's name: Today, 1M and 1Y (`ListMoves`, of
+  the rows shown, so a tag narrows it). In the table a section's heading
+  carries its figure under Today, Added, 1M and 1Y: `DataTable`'s
+  `RowGroups.summary` draws a heading's figure under any column but the
+  first, the label spanning the columns before the first figure. Beside the
+  charts (`ChartListPanel`): a pinned "Whole list" row under the column
+  heads and each section heading's move in the Chg% column, today's only.
+  Worked out in the browser from the rows already read, so nothing new is
+  asked of the platform. Checked in headless Firefox on made-up figures, not
+  on the live site.
 - **The share card** (`src/lib/shareCard.ts`, rebranded 2026-09-30): the
   dark mode's surfaces and its rise and fall, Geist for words and figures,
   the name in the logo's two colours with the logo before it. A canvas

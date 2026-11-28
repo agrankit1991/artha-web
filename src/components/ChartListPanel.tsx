@@ -25,6 +25,7 @@ import { ScrollRail } from "@/components/ScrollRail";
 import { WatchlistsContextMenu } from "@/components/WatchlistMenu";
 import { WatchCount } from "@/components/WatchCount";
 import { toNumber, formatPrice } from "@/lib/format";
+import { MEDIAN_MOVE_MEANING, medianMove } from "@/lib/medianMove";
 import { type ChartListOrder, usePreferences, writePreferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 
@@ -62,9 +63,9 @@ interface ChartListPanelProps {
    */
   onRemove?: (instrumentKey: string) => void;
   /**
-   * The list's sections, in order. Their headings are drawn only while the
-   * list is as kept: ordered by the day's move, the companies leave them,
-   * as a sorted table does.
+   * The list's sections, in order. Their headings, each with its companies'
+   * median move today, are drawn only while the list is as kept: ordered by
+   * the day's move, the companies leave them, as a sorted table does.
    */
   sections?: PanelSection[];
 }
@@ -123,6 +124,18 @@ export function orderRows<Row extends { change_percent: string | null }>(
     }
     return sign * (a - b);
   });
+}
+
+/**
+ * Today's move of a set of the list's companies, the whole list or one
+ * section, in the column the companies' own moves stand in.
+ */
+function MedianMove({ of }: { of: PanelRow[] }): React.JSX.Element {
+  return (
+    <span title={MEDIAN_MOVE_MEANING} className="flex w-16 justify-end">
+      <Delta value={medianMove(of.map((one) => one.change_percent))} />
+    </span>
+  );
 }
 
 /** Fields whose keys are the reader's typing, not a request to move. */
@@ -296,6 +309,12 @@ export function ChartListPanel({
               <OrderMark aria-hidden="true" className="h-3 w-3" />
             </button>
           </div>
+          {/* The list's own move, pinned above its companies and in their
+              column of moves (the owner, 2026-11-28: "even in chart view"). */}
+          <p className="flex items-center gap-2 border-b py-1 pr-4 pl-3 text-xs">
+            <span className="flex-1 truncate text-muted-foreground">Whole list</span>
+            <MedianMove of={rows} />
+          </p>
           <div className="relative flex min-h-0 flex-col">
             <ul
               ref={setScroller}
@@ -316,9 +335,15 @@ export function ChartListPanel({
                 return (
                   <li key={row.instrument_key}>
                     {heading !== undefined && (
-                      <h3 className="border-b bg-muted/40 px-3 py-1 text-xs font-semibold text-muted-foreground">
-                        {heading.name}
-                      </h3>
+                      <div className="flex items-center gap-2 border-b bg-muted/40 py-1 pr-4 pl-3 text-xs text-muted-foreground">
+                        {/* The whole name on hover: a narrow column cuts a long one. */}
+                        <h3 title={heading.name} className="min-w-0 flex-1 truncate font-semibold">
+                          {heading.name}
+                        </h3>
+                        <MedianMove
+                          of={rows.filter((one) => one.section_id === heading.section_id)}
+                        />
+                      </div>
                     )}
                     <button
                       type="button"

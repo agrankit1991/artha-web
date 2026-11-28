@@ -330,6 +330,36 @@ describe("DataTable, grouped", () => {
     expect(heading.querySelector("button")).toHaveTextContent("Rename Energy");
   });
 
+  it("draws a heading's own figure under its column, the label spanning those before it", () => {
+    const asked: string[] = [];
+    render(
+      <DataTable
+        columns={COLUMNS}
+        rows={GROUPED}
+        groups={{
+          ...groups,
+          summary: (columnId, rows) => {
+            asked.push(columnId);
+            return columnId === "close" && rows.length > 0
+              ? `Sum ${String(rows.reduce((sum, row) => sum + row.close, 0))}`
+              : null;
+          },
+        }}
+      />,
+    );
+
+    const heading = screen.getByRole("rowheader", { name: /Energy/ });
+    expect(heading).toHaveAttribute("colspan", "1");
+    const figure = heading.nextElementSibling;
+    expect(figure).toHaveTextContent("Sum 2796");
+    // Under a column of figures it stands where they do.
+    expect(figure).toHaveClass("text-right");
+    // A heading given no figure spans the table as before.
+    expect(screen.getByRole("rowheader", { name: "Banks" })).toHaveAttribute("colspan", "2");
+    // The first column is the label's: never asked for.
+    expect(asked).not.toContain("symbol");
+  });
+
   it("does not make a heading a row the reader can choose", async () => {
     const chosen = vi.fn();
     render(<DataTable columns={COLUMNS} rows={GROUPED} groups={groups} onSelect={chosen} />);

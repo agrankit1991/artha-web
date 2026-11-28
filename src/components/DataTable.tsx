@@ -93,6 +93,13 @@ export interface RowGroups<Row extends RowData> {
   of: (row: Row) => number | null;
   /** What a heading with no rows says, in the caller's words for its rows. */
   empty: string;
+  /**
+   * A figure for the heading itself under a column, such as its rows' move
+   * under the column of moves; null for a column that gets none. Never asked
+   * for the first column, which is the heading's own: the label spans the
+   * columns before the first figure, and the whole table when there is none.
+   */
+  summary?: (columnId: string, rows: Row[]) => ReactNode;
 }
 
 interface DataTableProps<Row extends RowData> {
@@ -277,7 +284,15 @@ export function DataTable<Row extends RowData>({
   const bodyRows =
     activeGroups === null
       ? modelRows.map(renderRow)
-      : groupedRows(modelRows, activeGroups, renderRow, columns.length);
+      : groupedRows(
+          modelRows,
+          activeGroups,
+          renderRow,
+          table.getVisibleLeafColumns().map((column) => ({
+            id: column.id,
+            right: alignmentOf(column.columnDef) === "right",
+          })),
+        );
 
   const body = (
     <Table aria-label={label}>
@@ -364,14 +379,15 @@ export function DataTable<Row extends RowData>({
  * @param rows - The table's rows in the order to keep within a heading.
  * @param groups - The headings and which one a row sits under.
  * @param renderRow - How one data row is drawn.
- * @param columns - How many columns a heading spans.
+ * @param columns - The table's columns in order: each one's id, and whether
+ *   its figures stand at the right.
  * @returns The table body's rows.
  */
 function groupedRows<Row extends RowData>(
   rows: TableRowModel<Row>[],
   groups: RowGroups<Row>,
   renderRow: (row: TableRowModel<Row>) => React.JSX.Element,
-  columns: number,
+  columns: { id: string; right: boolean }[],
 ): React.JSX.Element[] {
   const known = new Set(groups.list.map((group) => group.id));
   const under = (id: number | null) =>
@@ -383,21 +399,35 @@ function groupedRows<Row extends RowData>(
     ...under(null).map(renderRow),
     ...groups.list.flatMap((group) => {
       const own = under(group.id);
+      const originals = own.map((row) => row.original);
+      // The first column is the label's, so it is never asked for a figure.
+      const figures = columns.map((column, position) => ({
+        column,
+        figure: position === 0 ? null : (groups.summary?.(column.id, originals) ?? null),
+      }));
+      const first = figures.findIndex((one) => one.figure !== null);
+      const span = first === -1 ? columns.length : first;
       return [
         <TableRow key={`group-${String(group.id)}`} className="bg-muted/40 hover:bg-muted/40">
           {/* A heading is not a row of data: a header cell for the rows
               below it, so a screen reader announces the group they are in. */}
-          <TableHead scope="rowgroup" colSpan={columns}>
+          <TableHead scope="rowgroup" colSpan={span}>
             <span className="inline-flex items-center gap-1 text-foreground">
               {group.label}
               {group.action}
             </span>
           </TableHead>
+          {/* Each figure under its own column, as a row's would be. */}
+          {figures.slice(span).map(({ column, figure }) => (
+            <TableCell key={column.id} className={cn(column.right && "text-right tabular")}>
+              {figure}
+            </TableCell>
+          ))}
         </TableRow>,
         ...(own.length === 0
           ? [
               <TableRow key={`group-${String(group.id)}-empty`}>
-                <TableCell colSpan={columns} className="text-sm text-muted-foreground">
+                <TableCell colSpan={columns.length} className="text-sm text-muted-foreground">
                   {groups.empty}
                 </TableCell>
               </TableRow>,

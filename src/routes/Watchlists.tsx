@@ -44,6 +44,7 @@ import { DivergingBars } from "@/components/DivergingBars";
 import { Empty } from "@/components/Empty";
 import { KeptListTable, KeptListView, keptTitle } from "@/components/KeptListView";
 import { ListActions } from "@/components/ListActions";
+import { ListMoves } from "@/components/ListMoves";
 import { Failed } from "@/components/Failed";
 import { Menu, MenuItem } from "@/components/Menu";
 import { Hint } from "@/components/Hint";
@@ -350,12 +351,14 @@ export function Watchlists(): React.JSX.Element {
             <section className="space-y-3" aria-label="Companies">
               {chosen !== null && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <MARKS.watchlist aria-hidden="true" className="h-4 w-4 text-primary" />
                     <h2 className="text-lg font-semibold">{chosen.name}</h2>
                     <span className="text-xs text-muted-foreground">
                       since {formatDay(chosen.created_at)}
                     </span>
+                    {/* The list's own move, of the rows shown: a tag narrows it too. */}
+                    <ListMoves rows={followed === null ? shown : (followedRows.data?.rows ?? [])} />
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <ListActions

@@ -128,6 +128,40 @@ describe("WatchlistTable, sections", () => {
     expect(order[4]).toContain("No companies in this section yet.");
   });
 
+  it("says a section's own move under each column of moves, and none for a section with nobody", () => {
+    const banked = (itemId: number, today: string, month: string | null) =>
+      watchedInstrument({
+        item_id: itemId,
+        symbol: `BANK${String(itemId)}`,
+        instrument_key: `NSE_EQ|BANK${String(itemId)}`,
+        section_id: 5,
+        change_percent: today,
+        since_added_percent: "10.00",
+        one_month: month,
+        one_year: "-4.00",
+      });
+    renderPage(
+      <WatchlistTable
+        items={[banked(1, "1.00", "8.00"), banked(2, "3.00", null), banked(3, "-2.00", "2.00")]}
+        loading={false}
+        onEdit={vi.fn()}
+        onRemove={vi.fn()}
+        onStar={vi.fn()}
+        sections={{ list: [BANKS, EMPTY], onRename: vi.fn(), onDelete: vi.fn() }}
+      />,
+    );
+
+    // The label spans symbol, name and price; the figures start under Today.
+    const heading = screen.getByRole("rowheader", { name: /Banks/ });
+    expect(heading).toHaveAttribute("colspan", "3");
+    const figures = within(heading.closest("tr") as HTMLElement)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+    // Today, Added, stop to target, volume, 1M (the company with none left out), 1Y, actions.
+    expect(figures).toEqual(["+1.00%", "+10.00%", "", "", "+5.00%", "-4.00%", ""]);
+    expect(screen.getByRole("rowheader", { name: /Pharma/ })).toHaveAttribute("colspan", "10");
+  });
+
   it("renames and deletes a heading from buttons named for it", async () => {
     const { onRename, onDelete } = drawSections();
 

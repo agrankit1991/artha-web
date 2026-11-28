@@ -296,4 +296,42 @@ describe("sections beside the chart", () => {
     await userEvent.click(screen.getByRole("button", { name: "Order by today's move: as kept" }));
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
   });
+
+  it("says the whole list's move and each section's, the middle company's of each", async () => {
+    window.localStorage.clear();
+    forgetForTests();
+    const moved = (symbol: string, sectionId: number | null, move: string | null): PanelRow => ({
+      ...under(symbol, sectionId),
+      change_percent: move,
+    });
+    const rows = [
+      moved("AAA", 2, "4"),
+      moved("BBB", null, "1"),
+      moved("CCC", 1, "-3"),
+      moved("DDD", 2, "2"),
+      moved("EEE", null, null),
+    ];
+    renderPage(
+      <ChartListPanel
+        title="Defence"
+        rows={inSectionOrder(rows, SECTIONS)}
+        sections={SECTIONS}
+        active={null}
+        onChoose={vi.fn<Choose>()}
+      />,
+    );
+
+    // -3, 1, 2 and 4, the company with no move left out.
+    const whole = screen.getByText("Whole list").parentElement;
+    expect(whole).toHaveTextContent("+1.50%");
+    expect(screen.getByRole("heading", { name: "PSUs" }).parentElement).toHaveTextContent("-3.00%");
+    expect(screen.getByRole("heading", { name: "Naval" }).parentElement).toHaveTextContent(
+      "+3.00%",
+    );
+
+    // Ordered by the move the sections go; the list's own figure stays.
+    await userEvent.click(screen.getByRole("button", { name: "Order by today's move: as kept" }));
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+    expect(screen.getByText("Whole list").parentElement).toHaveTextContent("+1.50%");
+  });
 });

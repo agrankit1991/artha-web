@@ -21,11 +21,29 @@ import { symbolColumn } from "@/components/identityColumns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ABSENT, formatDay, formatPrice, formatRupees, formatVolume, toNumber } from "@/lib/format";
+import { MEDIAN_MOVE_MEANING, medianMove } from "@/lib/medianMove";
 import { companyPath } from "@/lib/paths";
 import { cn } from "@/lib/utils";
 
 /** How close the price must come to a level for the row to say so, in per cent. */
 export const NEAR_LEVEL_PERCENT = 3;
+
+type MoveOf = (row: WatchedInstrument) => string | null;
+
+/**
+ * The moves a row carries, by the id of the column each is read in. One
+ * place, because a section's heading draws its own figure under the same
+ * columns (`medianMove` of its rows) and must read what the rows read.
+ */
+const MOVES = {
+  change: (row) => row.change_percent,
+  added: (row) => row.since_added_percent,
+  one_month: (row) => row.one_month,
+  one_year: (row) => row.one_year,
+} satisfies Record<string, MoveOf>;
+
+/** `MOVES` as asked by any column's id: undefined for a column that is not a move. */
+const MOVE_UNDER: Record<string, MoveOf | undefined> = MOVES;
 
 interface WatchlistTableProps {
   items: WatchedInstrument[];
@@ -98,14 +116,14 @@ export function WatchlistTable({
         cell: ({ row }) => formatPrice(row.original.close),
         meta: { align: "right" },
       },
-      move("change", "Today", (row) => row.change_percent),
+      move("change", "Today"),
       {
         id: "added",
         header: "Added",
-        accessorFn: (row) => toNumber(row.since_added_percent) ?? Number.NEGATIVE_INFINITY,
+        accessorFn: (row) => toNumber(MOVES.added(row)) ?? Number.NEGATIVE_INFINITY,
         cell: ({ row }) => (
           <span className="inline-flex flex-col items-end leading-tight">
-            <Delta value={row.original.since_added_percent} />
+            <Delta value={MOVES.added(row.original)} />
             <span className="text-xs text-muted-foreground">
               {formatDay(row.original.added_on)} at {formatRupees(row.original.added_close)}
             </span>
@@ -129,8 +147,8 @@ export function WatchlistTable({
         cell: ({ row }) => formatVolume(row.original.volume),
         meta: { align: "right" },
       },
-      move("one_month", "1M", (row) => row.one_month),
-      move("one_year", "1Y", (row) => row.one_year),
+      move("one_month", "1M"),
+      move("one_year", "1Y"),
       {
         id: "actions",
         header: "",
@@ -175,6 +193,16 @@ export function WatchlistTable({
             })),
             of: (row) => row.section_id,
             empty: "No companies in this section yet.",
+            // The section's own move under each column of moves (the owner,
+            // 2026-11-28); a section with no companies has none to say.
+            summary: (columnId, rows) => {
+              const of = MOVE_UNDER[columnId];
+              return of === undefined || rows.length === 0 ? null : (
+                <span title={MEDIAN_MOVE_MEANING}>
+                  <Delta value={medianMove(rows.map(of))} />
+                </span>
+              );
+            },
           },
     [sections],
   );
@@ -228,11 +256,8 @@ function SectionButtons({
 }
 
 /** A column of moves, coloured by their sign; unknown ones sort last. */
-function move(
-  id: string,
-  header: string,
-  of: (row: WatchedInstrument) => string | null,
-): Column<WatchedInstrument> {
+function move(id: keyof typeof MOVES, header: string): Column<WatchedInstrument> {
+  const of = MOVES[id];
   return {
     id,
     header,

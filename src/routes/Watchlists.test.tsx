@@ -375,6 +375,10 @@ describe("Watchlists", () => {
     // Each company since it was added, ranked, above the table.
     const ranked = screen.getByRole("list", { name: "Each company since it was added" });
     expect(within(ranked).getAllByRole("listitem")).toHaveLength(2);
+    // The list's own move beside its name: the median of its companies'.
+    const moves = within(screen.getByLabelText("How the list moved"));
+    expect(moves.getByText("Today").nextElementSibling).toHaveTextContent("+1.50%");
+    expect(moves.getByText("1Y").nextElementSibling).toHaveTextContent("+18.00%");
     expect(within(table).getByRole("button", { name: "Unstar TCS" })).toHaveAttribute(
       "aria-pressed",
       "true",
